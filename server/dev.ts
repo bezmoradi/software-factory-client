@@ -67,4 +67,4 @@ for (const [folder, names] of Object.entries(folders)) {
   })
 }
 
-say(`Watching the page's files; the page is at ${origin}. It talks to the engine at ${engine.origin}, which this doesn't start: run make dev in the engine's checkout with SF_CLIENT_ORIGIN=${origin}. Ctrl-C stops watching.`)
+say(`Watching the page's files; the page is at ${origin}. It talks to the engine at ${engine.origin}, which this doesn't start: run make dev in the engine's checkout (with SF_CLIENT_ORIGIN=${origin} unless that is http://127.0.0.1:7790, which the engine trusts by default). Ctrl-C stops watching.`)

@@ -65,7 +65,7 @@ Most settings are on the page. `npm start` reads these, for the page's server an
 |---|---|---|
 | `SF_CLIENT_PORT` | `7790` | The page's port on `127.0.0.1`. The engine accepts the page only from this address, so `npm start` starts the engine with it |
 | `SF_ENGINE_DIR` | empty | An engine checkout to start with `make up`, in place of a release |
-| `SF_ENGINE_URL` | empty | A running engine's address, `http://127.0.0.1:<port>`: `npm start` then starts no engine. That engine must run with `SF_CLIENT_ORIGIN=http://127.0.0.1:<SF_CLIENT_PORT>` |
+| `SF_ENGINE_URL` | empty | A running engine's address, `http://127.0.0.1:<port>`: `npm start` then starts no engine. That engine must trust the page's address, `SF_CLIENT_ORIGIN=http://127.0.0.1:<SF_CLIENT_PORT>`, which the engine's `compose.yaml` sets to `http://127.0.0.1:7790` unless you set it |
 | `SF_CLIENT_STATE` | `~/.config/software-factory-client` | Where the page's theme, text size, bar side and keys setting are saved |
 | `SF_CLIENT_OPEN` | empty | `0` stops `npm start` from opening the browser |
 
@@ -145,7 +145,7 @@ Which engine it starts:
 
 - **A release** (the default): the engine version `engine.json` pins. `npm start` downloads that version's `install.sh`, refuses it unless its SHA-256 is the one `engine.json` pins, and runs it with `SF_CLIENT_ORIGIN` set to the page's address. **No engine release serves the page through this client yet, so `engine.json` pins none and `npm start` stops with that message: use `SF_ENGINE_DIR` until it pins one.**
 - **An engine checkout** (`SF_ENGINE_DIR=/absolute/path/to/software-factory npm start`): runs `make up` there, with `SF_CLIENT_ORIGIN` set. See [Build from source](#build-from-source).
-- **An engine already running** (`SF_ENGINE_URL=http://127.0.0.1:7799 npm start`): starts none. It must run with `SF_CLIENT_ORIGIN=http://127.0.0.1:7790`, or it refuses the page's calls.
+- **An engine already running** (`SF_ENGINE_URL=http://127.0.0.1:7799 npm start`): starts none. It must trust the page's address: the engine's `compose.yaml` trusts `http://127.0.0.1:7790` unless `SF_CLIENT_ORIGIN` says otherwise, so only a page on another `SF_CLIENT_PORT` needs `SF_CLIENT_ORIGIN` set when the engine starts. Otherwise the page says the engine refused it.
 
 ### The engine's install script
 
@@ -193,7 +193,7 @@ npm ci
 SF_ENGINE_DIR="$(cd ../software-factory && pwd)" npm start
 ```
 
-Run the engine's later commands in the engine's folder. **`compose.yaml` mounts Docker's socket into the helper too.** `make up` fills in `SF_DOCKER_GID` and waits until the stack is healthy; give it `SF_CLIENT_ORIGIN=http://127.0.0.1:7790` when you run it yourself, or the engine refuses the page. Without `make`, on Linux: `export SF_DOCKER_GID=$(stat -c %g /var/run/docker.sock)`, then `docker compose up -d --build --wait --remove-orphans`.
+Run the engine's later commands in the engine's folder. **`compose.yaml` mounts Docker's socket into the helper too.** `make up` fills in `SF_DOCKER_GID` and waits until the stack is healthy. The engine trusts the page at `http://127.0.0.1:7790` by default; with another `SF_CLIENT_PORT`, give `make up` `SF_CLIENT_ORIGIN=http://127.0.0.1:<that port>`. Without `make`, on Linux: `export SF_DOCKER_GID=$(stat -c %g /var/run/docker.sock)`, then `docker compose up -d --build --wait --remove-orphans`.
 
 ### First start
 
@@ -955,8 +955,8 @@ After a release install, add `-p software-factory` after `docker compose` in the
 
 ### Upgrade
 
-- **Release:** run the install command again with the same variables.
-- **Source:** `git pull`, then `make up`.
+- **With `npm start`:** in your clone of software-factory-client, `git pull`, `npm ci`, then `npm start` with the same variables. The client names the engine release it works with, so the engine moves with it.
+- **Engine from source:** `git pull` in the engine's clone and in the client's, then `SF_ENGINE_DIR=<the engine's folder> npm start` in the client's.
 
 Sessions stop and wake on the new image. Data, logins and the audit stay.
 
@@ -976,7 +976,7 @@ Before an engine changes a store's format, it saves the old file in `backup/<old
 
 1. `docker compose down`.
 2. `docker compose run --rm --no-deps --entrypoint sh engine -c 'cp -p /var/lib/software-factory/backup/<old engine version>/* /var/lib/software-factory/'` (for a release, with `-p software-factory -f compose.yaml -f compose.release.yaml -f software-factory-socket.yaml`, in the install folder).
-3. Start the older code: `make up`, or `curl -fsSL https://github.com/bezmoradi/software-factory/releases/download/v<version>/install.sh | sh`.
+3. Start the older code: check out the older software-factory-client (or engine) commit, then `npm start` in the client's clone, with `SF_ENGINE_DIR` for an engine from source.
 
 ### Clean up after a hard stop
 
@@ -1036,7 +1036,7 @@ Only `engine-state` can be exported; nothing backs up the rest.
 
 ### Update to Software Factory
 
-Once a day the engine checks GitHub's tags. When a newer published release exists, **Update to** shows the steps: the install command (and its check) for a release, or `git pull` and `make up` for a source build. **Software Factory never updates itself.** Only plain, published versions count. **Remind me later** hides it until the next release. Only `SF_NO_UPDATE_CHECK=1` turns the check off. Failures are logged (`offline`, `timeout`, `refused`, `malformed`, `untrusted`), and Diagnostics shows the state.
+Once a day the engine checks GitHub's tags. When a newer published release exists, **Update to** shows the steps: `git pull`, `npm ci` and `npm start` in software-factory-client, or a `git pull` of both clones for an engine run from source. **Software Factory never updates itself.** Only plain, published versions count. **Remind me later** hides it until the next release. Only `SF_NO_UPDATE_CHECK=1` turns the check off. Failures are logged (`offline`, `timeout`, `refused`, `malformed`, `untrusted`), and Diagnostics shows the state.
 
 ### Diagnostics
 
@@ -1064,7 +1064,7 @@ Questions go to the repository's [issues](https://github.com/bezmoradi/software-
 
 ## Development
 
-See [CLAUDE.md](../CLAUDE.md) for the code layout, commands and checks, [compose-hand-checks.md](../.claude/rules/compose-hand-checks.md) for the development fakes and hand checks, and [ci.md](../.claude/rules/ci.md) for CI and pull requests. There are no automated tests. Try a change with the development overlay:
+The engine's [CLAUDE.md](https://github.com/bezmoradi/software-factory/blob/main/CLAUDE.md) has its code layout, commands and checks, its `.claude/rules/compose-hand-checks.md` the development fakes and hand checks, and its `.claude/rules/ci.md` CI and pull requests; this repository's [CLAUDE.md](CLAUDE.md) has the page's. There are no automated tests. Try a change with the engine's development overlay, in the engine's clone, and this repository's watch mode beside it (`npm run dev`):
 
 ```bash
 export COMPOSE_FILE=compose.yaml:compose.dev.yaml
@@ -1081,6 +1081,6 @@ This project is maintained by [Bez Moradi](https://github.com/bezmoradi).
 
 ## License
 
-Software Factory is licensed under [MIT](../LICENSE). The image includes the license texts of the Go modules linked into it, Go's own, TypeScript's, Node's and npm's in `/usr/share/doc/software-factory/`.
+Software Factory is licensed under [MIT](LICENSE). The engine's image includes the license texts of the Go modules linked into it, Go's own, Node's and npm's in `/usr/share/doc/software-factory/`.
 
 The page's icons are [Codicons](https://github.com/microsoft/vscode-codicons) from VS Code, © Microsoft Corporation, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its eight themes take their colors from these VS Code themes, adjusted for WCAG AA contrast: [Solarized](https://ethanschoonover.com/solarized/) Dark and Light, VS Code's own Dark Modern and Light Modern ([microsoft/vscode](https://github.com/microsoft/vscode)), GitHub Dark Default and GitHub Light Default ([primer/github-vscode-theme](https://github.com/primer/github-vscode-theme)), [One Dark Pro](https://github.com/Binaryify/OneDark-Pro) and [Dracula](https://draculatheme.com).

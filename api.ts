@@ -43,8 +43,11 @@ export async function exchange(): Promise<void> {
   if (!token) await trade()
 }
 
+export let refusal = ''
+
 export async function trade(): Promise<void> {
   const res = await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' }).catch(() => null)
+  refusal = res && !res.ok ? (await answerOf(res)).message : ''
   if (!res || !res.ok) return
   const grant = (await answerOf(res)).body as Partial<SessionGrant>
   keep(typeof grant.token === 'string' ? grant.token : '')

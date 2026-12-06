@@ -251,7 +251,7 @@ class SfDocs extends HTMLElement {
       this.#nav = null
       this.#toc = null
       this.#slot?.replaceChildren()
-      this.replaceChildren(el('p', 'muted', "The docs couldn't be read. They're also in web/docs.md in the repository on GitHub."))
+      this.replaceChildren(el('p', 'muted', "The docs couldn't be read. They're also in docs.md in the software-factory-client repository on GitHub."))
       return
     }
     const nav = el('nav', 'docs-nav')

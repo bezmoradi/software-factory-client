@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.18.0", "26.13.1"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install the development packages
+        run: npm ci --ignore-scripts
+      - name: Type checks, module rules and the page's checks
+        run: npm run check
+      - name: Build the page
+        run: npm run build
+      - name: Start the server and fetch the page
+        run: |
+          SF_ENGINE_URL=http://127.0.0.1:7799 SF_CLIENT_OPEN=0 SF_CLIENT_STATE="$RUNNER_TEMP/state" node server/start.ts &
+          for _ in $(seq 1 50); do curl -fsS -o /dev/null http://127.0.0.1:7790/ && break; sleep 0.2; done
+          curl -fsS http://127.0.0.1:7790/ | grep -q 'type="module"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: http://127.0.0.1:7790' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7790/api/docs)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: example.com' http://127.0.0.1:7790/)" = 421

@@ -1,4 +1,4 @@
-import { answerOf, events, forget, request, signedIn, trade } from './api.ts'
+import { answerOf, events, forget, refusal, request, signedIn, trade } from './api.ts'
 import { allowed, current, UNLISTED, paint, say, schedulePaint, scroller, sessions, state, type Session } from './app-state.ts'
 import { openTabs } from './navigation.ts'
 import { byId, el } from './lib/dom.ts'
@@ -272,7 +272,7 @@ export function startStream({ onEvent, markCheckpoint }: StreamDeps): Stream {
         }
       }
     } catch {
-      state.note = again ? 'Signing in again…' : 'The engine may have stopped. Retrying…'
+      state.note = refusal || (again ? 'Signing in again…' : 'The engine may have stopped. Retrying…')
     }
     if (gen !== generation) return
     reading = null
@@ -281,7 +281,7 @@ export function startStream({ onEvent, markCheckpoint }: StreamDeps): Stream {
     state.stream = ''
     state.note = state.note || 'Reconnecting…'
     paint()
-    lost ||= setTimeout(() => showGone('Disconnected from the engine', 'Retrying…', false, true), 3000)
+    lost ||= setTimeout(() => showGone(refusal ? 'The engine refused this page' : 'Disconnected from the engine', refusal || 'Retrying…', false, true), 3000)
     setTimeout(connect, retry)
     retry = Math.min(retry * 2, 10000)
   }

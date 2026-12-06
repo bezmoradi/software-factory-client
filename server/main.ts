@@ -39,6 +39,7 @@ const said = {
   saveFailed: "The page's settings couldn't be saved. Check that the client's state folder is writable.",
   missing: 'The page has no such file. Reload the page.',
   engine: (engine: string) => `Software Factory's engine doesn't answer at ${engine}. Start it, then reload the page.`,
+  untrusted: (origin: string) => `The engine doesn't accept this page's address, ${origin}. Start the engine with SF_CLIENT_ORIGIN=${origin} (npm start does), then reload the page.`,
 }
 
 export type Serving = { server: Server, origin: string, reload: () => Promise<void> }
@@ -110,7 +111,7 @@ export async function serve(o: Options): Promise<Serving> {
       local(req, res, path).catch(() => refuse(res, 500, 'server', said.saveFailed))
       return
     }
-    if (path.startsWith('/api/')) return forward(req, res, o.engine)
+    if (path.startsWith('/api/')) return forward(req, res, o.engine, origin)
     if (req.method !== 'GET') return refuse(res, 405, 'method', said.method)
     if (path === '/') {
       res.setHeader('Clear-Site-Data', '"storage"')
@@ -134,7 +135,7 @@ export async function serve(o: Options): Promise<Serving> {
   return { server, origin, reload }
 }
 
-function forward(req: IncomingMessage, res: ServerResponse, engine: URL): void {
+function forward(req: IncomingMessage, res: ServerResponse, engine: URL, origin: string): void {
   const headers: OutgoingHttpHeaders = {}
   for (const [k, v] of Object.entries(req.headers)) {
     if (v !== undefined && !hopByHop.has(k)) headers[k] = v
@@ -142,6 +143,10 @@ function forward(req: IncomingMessage, res: ServerResponse, engine: URL): void {
   headers.host = engine.host
   const up = request({ hostname: engine.hostname, port: engine.port || 80, method: req.method, path: req.url, headers })
   up.on('response', answer => {
+    if (answer.statusCode === 403 && (answer.headers['content-type'] ?? '').startsWith('application/json')) {
+      void explainRefusal(answer, res, origin)
+      return
+    }
     const out: OutgoingHttpHeaders = {}
     for (const [k, v] of Object.entries(answer.headers)) {
       if (v !== undefined && !hopByHop.has(k)) out[k] = v
@@ -158,6 +163,26 @@ function forward(req: IncomingMessage, res: ServerResponse, engine: URL): void {
     if (!res.writableFinished) up.destroy()
   })
   req.pipe(up)
+}
+
+async function explainRefusal(answer: IncomingMessage, res: ServerResponse, origin: string): Promise<void> {
+  const chunks: Buffer[] = []
+  try {
+    for await (const chunk of answer as AsyncIterable<Buffer>) chunks.push(chunk)
+  } catch {
+    res.destroy()
+    return
+  }
+  const raw = Buffer.concat(chunks)
+  let body: unknown = null
+  try {
+    body = JSON.parse(raw.toString('utf8'))
+  } catch {}
+  if (typeof body === 'object' && body !== null && (body as Record<string, unknown>).error === 'origin') {
+    return refuse(res, 403, 'origin', said.untrusted(origin))
+  }
+  res.writeHead(403, { 'Content-Type': answer.headers['content-type'] ?? 'application/json; charset=utf-8' })
+  res.end(raw)
 }
 
 async function loadBuild(dist: string, prefix: string): Promise<{ files: Map<string, Asset>, index: string, docs: string, themes: string[], scales: number[] }> {

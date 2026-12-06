@@ -22,7 +22,7 @@ export interface UpdateView {
 const ROUTE = '/api/update'
 const REPO = 'https://github.com/bezmoradi/software-factory'
 const VERSION = /^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/
-const SIGNER = '-R bezmoradi/software-factory --signer-workflow bezmoradi/software-factory/.github/workflows/release.yml'
+const CLIENT = 'https://github.com/bezmoradi/software-factory-client'
 const KIND = /^[a-z][a-z-]{0,40}$/
 const RELOAD_MS = 60 * 60 * 1000
 const SOON_MS = 15_000
@@ -114,25 +114,20 @@ function command(text: string, what: string, wrap = true): HTMLElement {
   return codeBlock({ text: visible(text), label: `The ${what}`, copy: { text, label: `Copy the ${what}` }, look: 'terminal', wrap })
 }
 
-function releaseSteps(version: string): HTMLElement {
-  const tag = `v${version}`
-  const script = `${REPO}/releases/download/${tag}/install.sh`
+function clientSteps(): HTMLElement {
   const box = el('section', 'update-steps')
   const steps = el('ol', 'small update-list')
-  const download = el('li')
-  download.append(para('', 'Download it:'), command(`curl -fsSLO ${script}`, 'download command', false))
-  const verify = el('li')
-  verify.append(para('', `Check that this repository’s release workflow built it for ${tag}:`), command(`gh attestation verify install.sh ${SIGNER} --source-ref refs/tags/${tag}`, 'check command', false))
-  const run = el('li')
-  run.append(para('', 'Run it:'), command('sh install.sh', 'run command'))
-  steps.append(download, verify, run)
+  const pull = el('li')
+  pull.append(para('', 'Get the new client, which names the engine release it works with:'), command('git pull', 'pull command'))
+  const install = el('li')
+  install.append(para('', 'Install its packages:'), command('npm ci', 'install command'))
+  const start = el('li')
+  start.append(para('', 'Start it again; it installs the engine release it names and keeps the volumes:'), command('npm start', 'start command'))
+  steps.append(pull, install, start)
   box.append(
-    el('h3', 'update-subhead', 'If you installed a release'),
-    para('small', `Run release ${version}’s install command in a terminal:`),
-    command(`curl -fsSL ${script} | sh`, 'install command', false),
-    para('small', 'Or check the script before it runs, with a signed-in gh:'),
+    el('h3', 'update-subhead', 'If you started it with npm start'),
+    para('small', 'In your clone of ', link(CLIENT, 'software-factory-client'), '. A new engine release reaches you once the client names it, so the page and the engine stay a pair that was checked together. Set SF_CLIENT_PORT, SF_PORT or SF_DOCKER_GID the same way again if you set them.'),
     steps,
-    para('small muted', 'Either way, the script replaces the containers of the project software-factory and keeps its volumes. If you installed with SF_HOME, SF_DOCKER_GID, SF_DOCKER_SOCKET or SF_PORT set, set them the same way again.'),
   )
   return box
 }
@@ -141,13 +136,13 @@ function sourceSteps(development: boolean): HTMLElement {
   const box = el('section', 'update-steps')
   const steps = el('ol', 'small update-list')
   const pull = el('li')
-  pull.append(para('', 'Get the new code:'), command('git pull', 'pull command'))
+  pull.append(para('', 'Get the new engine code, in your clone of the engine:'), command('git pull', 'pull command'))
   const up = el('li')
-  up.append(para('', 'Rebuild and restart the stack:'), command('make up', 'rebuild command'))
+  up.append(para('', 'Rebuild and restart it, from your clone of software-factory-client:'), command('SF_ENGINE_DIR="$(cd ../software-factory && pwd)" npm start', 'rebuild command'))
   steps.append(pull, up)
   box.append(
-    el('h3', 'update-subhead', development ? 'This engine runs a development image, built from source' : 'If you built it from source'),
-    para('small', 'In your clone of the repository. Stop ', code('make dev'), ' first if it runs, and read what the pull brings before you build it.'),
+    el('h3', 'update-subhead', development ? 'This engine runs a development image, built from source' : 'If you run the engine from source'),
+    para('small', 'Stop ', code('make dev'), ' first if it runs, and read what the pull brings before you build it. Pull software-factory-client too, so the page matches the engine.'),
     steps,
   )
   return box
@@ -159,7 +154,7 @@ function keepsAndStops(): HTMLElement {
   for (const text of [
     'Running sessions stop when the containers are recreated. Each one comes back Stopped and wakes in the new version when you press Wake, with its conversation.',
     'Projects, git host tokens, logins, reviews, settings and the audit stay in their volumes, since the project name stays software-factory.',
-    'The engine installs the agent versions the new release pins when it starts. The open page reloads itself and signs in again once the new engine is up.',
+    'The engine installs the agent versions the new release pins when it starts. The open page signs in again once the new engine is up.',
   ]) list.append(el('li', '', text))
   box.append(el('h3', 'update-subhead', 'What an update keeps and stops'), list)
   return box
@@ -179,7 +174,7 @@ export function openUpdate(): void {
   })
   later.title = `Hides this until a release newer than ${r.version} is out`
   const tag = `v${r.version}`
-  const steps = development ? [sourceSteps(true), releaseSteps(r.version)] : [releaseSteps(r.version), sourceSteps(false)]
+  const steps = development ? [sourceSteps(true), clientSteps()] : [clientSteps(), sourceSteps(false)]
   const m = modal({
     kind: 'update',
     title,

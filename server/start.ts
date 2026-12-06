@@ -59,7 +59,7 @@ const engine = engineURL()
 const stateDir = stateOf()
 
 try {
-  if (env.SF_ENGINE_URL) say(`Using the engine at ${engine.origin}; it must run with SF_CLIENT_ORIGIN=${origin}.`)
+  if (env.SF_ENGINE_URL) say(`Using the engine at ${engine.origin}; it must trust ${origin}, which it does by default for http://127.0.0.1:7790 and otherwise only when started with SF_CLIENT_ORIGIN=${origin}.`)
   else if (env.SF_ENGINE_DIR) await startFromCheckout(env.SF_ENGINE_DIR, origin)
   else await startRelease(origin)
 } catch (err) {

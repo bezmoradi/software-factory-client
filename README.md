@@ -46,7 +46,7 @@ npm run dev     # watch mode: rebuild the page on every save and serve the new b
 For a change to both the engine and the page, run the engine's own watch mode beside this one:
 
 ```bash
-cd ../software-factory && SF_CLIENT_ORIGIN=http://127.0.0.1:7790 make dev
+cd ../software-factory && make dev
 cd ../software-factory-client && npm run dev
 ```
 
