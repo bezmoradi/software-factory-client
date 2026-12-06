@@ -70,6 +70,8 @@ func kindOf(name string) string {
 		return "go"
 	case ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs":
 		return "ts/js"
+	case ".json", ".jsonc":
+		return "json"
 	case ".css":
 		return "css"
 	case ".html", ".htm":
@@ -89,6 +91,8 @@ func (c *checker) check(kind string, src []byte) {
 	case "go":
 		c.goFile(src)
 	case "ts/js":
+		c.js(string(src), 1)
+	case "json":
 		c.js(string(src), 1)
 	case "css":
 		c.css(string(src), 1)
