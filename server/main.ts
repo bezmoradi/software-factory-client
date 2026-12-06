@@ -6,6 +6,8 @@ import { join } from 'node:path'
 export type Options = {
   port: number
   engine: URL
+  dial?: { hostname: string, port: number }
+  listen?: string
   dist: string
   stateDir: string
 }
@@ -111,7 +113,7 @@ export async function serve(o: Options): Promise<Serving> {
       local(req, res, path).catch(() => refuse(res, 500, 'server', said.saveFailed))
       return
     }
-    if (path.startsWith('/api/')) return forward(req, res, o.engine, origin)
+    if (path.startsWith('/api/')) return forward(req, res, o.engine, o.dial ?? { hostname: o.engine.hostname, port: Number(o.engine.port) || 80 }, origin)
     if (req.method !== 'GET') return refuse(res, 405, 'method', said.method)
     if (path === '/') {
       res.setHeader('Clear-Site-Data', '"storage"')
@@ -127,7 +129,7 @@ export async function serve(o: Options): Promise<Serving> {
   server.requestTimeout = 15 * 60 * 1000
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
-    server.listen(o.port, '127.0.0.1', () => {
+    server.listen(o.port, o.listen ?? '127.0.0.1', () => {
       server.off('error', reject)
       resolve()
     })
@@ -135,13 +137,13 @@ export async function serve(o: Options): Promise<Serving> {
   return { server, origin, reload }
 }
 
-function forward(req: IncomingMessage, res: ServerResponse, engine: URL, origin: string): void {
+function forward(req: IncomingMessage, res: ServerResponse, engine: URL, dial: { hostname: string, port: number }, origin: string): void {
   const headers: OutgoingHttpHeaders = {}
   for (const [k, v] of Object.entries(req.headers)) {
     if (v !== undefined && !hopByHop.has(k)) headers[k] = v
   }
   headers.host = engine.host
-  const up = request({ hostname: engine.hostname, port: engine.port || 80, method: req.method, path: req.url, headers })
+  const up = request({ hostname: dial.hostname, port: dial.port, method: req.method, path: req.url, headers })
   up.on('response', answer => {
     if (answer.statusCode === 403 && (answer.headers['content-type'] ?? '').startsWith('application/json')) {
       void explainRefusal(answer, res, origin)

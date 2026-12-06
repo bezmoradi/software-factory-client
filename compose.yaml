@@ -1,0 +1,37 @@
+name: software-factory-client
+
+services:
+  client:
+    image: ghcr.io/bezmoradi/software-factory-client@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    pull_policy: missing
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SF_CLIENT_PORT: ${SF_CLIENT_PORT:-7790}
+      SF_ENGINE_URL: http://127.0.0.1:${SF_PORT:-7799}
+    ports:
+      - target: ${SF_CLIENT_PORT:-7790}
+        published: "${SF_CLIENT_PORT:-7790}"
+        host_ip: 127.0.0.1
+    volumes:
+      - state:/state
+    tmpfs:
+      - /tmp
+    networks:
+      - engine
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.SF_CLIENT_PORT + '/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  engine:
+    external: true
+    name: software-factory_outside
+
+volumes:
+  state: {}

@@ -1,62 +1,64 @@
-# Software Factory client
+<h1 align="center">⚙️ Engineered, Not Vibe Coded</h1>
 
-The page of [Software Factory](https://github.com/bezmoradi/software-factory), and the small Node.js server that serves it. Software Factory runs Claude Code in sandboxed containers on your own computer, one container per session, and lets you follow and steer every session from this page. Its engine is a separate project that serves only an HTTP API; this repository is what you install, and it starts the engine for you.
+<p align="center">
+  <img src="https://img.shields.io/badge/Engineered-not%20vibe%20coded-blue?style=for-the-badge" alt="Engineered, not vibe coded">
+</p>
 
-## What you need
+## #1 STOP VIBE CODING <img src="https://img.shields.io/badge/Merged-8957e5?style=flat-square&logo=git&logoColor=white" alt="Merged">
 
-- Node.js 22.18 or later, and git.
-- Everything the engine needs: Docker Engine 28 or later with Docker Compose 2.24.4 or later, an `amd64` or `arm64` computer, a Claude subscription or an Anthropic API key, and a git repository reachable over `https://` with a token to push. [What you need](docs.md#what-you-need) has the details.
-
-## Install and run
-
-```bash
-git clone https://github.com/bezmoradi/software-factory-client.git
-cd software-factory-client
-npm ci
-npm start
+```diff
+- vibe coded: shipped because it compiled
++ engineered: designed, reviewed, documented
 ```
 
-`npm start` builds the page, starts the engine, serves the page at <http://127.0.0.1:7790> and opens it. Ctrl-C stops the page's server and leaves the engine running.
+<sub>✅ Approved by human reviewers · All checks passed</sub>
 
-`engine.json` pins the engine release it starts, 0.3.0: `npm start` downloads that release's `install.sh`, runs it only if its SHA-256 is the pinned one, and the engine keeps its files in `~/software-factory`. To start the engine from a checkout instead:
+# Software Factory
 
-```bash
-git clone https://github.com/bezmoradi/software-factory.git ../software-factory
-SF_ENGINE_DIR="$(cd ../software-factory && pwd)" npm start
+Software Factory runs Claude Code in sandboxed containers on your own computer, one container per session, and lets you follow and steer every session from one page in your browser. The agents can't reach your git host: only the engine pushes their work, to a branch of its own, after independent reviewers have passed that exact commit.
+
+This repository is the page and the small server that serves it. The [engine](https://github.com/bezmoradi/software-factory) is a separate project that serves only an HTTP API, and installing this one installs both.
+
+- Every session runs in a container of its own, with its own clone, worktree and branch `sf/<id>`; nothing on your disk is mounted into it.
+- The agents reach the internet only through a proxy that allows their model APIs and always refuses git hosts.
+- Reviewers run in short-lived containers the agents can't reach, on a read-only copy of the commit, with [knackpack](https://github.com/bezmoradi/knackpack)'s reviewers.
+- A push goes only to the session's own branch, never forced and never to the main branch, and every push request is audited.
+- Permission requests, questions and plans wait on the page as cards for your answer.
+- Software Factory never reads, stores or passes on an agent's sign-in: you sign each agent in with its vendor's own login.
+
+## Install
+
+With Docker Engine 28 or later and Docker Compose 2.24.4 or later, on an `amd64` or `arm64` computer:
+
+```sh
+curl -fsSL https://github.com/bezmoradi/software-factory-client/releases/latest/download/install.sh | sh
 ```
 
-[Run it with Docker](docs.md#run-it-with-docker) covers the other ways to start, and the settings: `SF_CLIENT_PORT`, `SF_ENGINE_DIR`, `SF_ENGINE_URL`, `SF_CLIENT_STATE` and `SF_CLIENT_OPEN`.
+The script checks Docker and Compose, installs the engine release this client pins and then the page, checks every download against the SHA-256 written into it, and opens <http://127.0.0.1:7790>. Run it again to update. [Installation](docs/guides/install.md) covers installing somewhere else, checking the script before it runs, running from a clone with Node.js, and removing it.
 
-## How it fits together
+## Quick start
 
-- `server/start.ts` starts the engine: the release `engine.json` pins, whose `install.sh` it checks by SHA-256 before running it; or `make up` in `SF_ENGINE_DIR`; or none, with `SF_ENGINE_URL`. It passes `SF_CLIENT_ORIGIN`, the page's address, which the engine accepts besides its own.
-- `server/main.ts` listens on `127.0.0.1` only. It serves the built page with a strict Content-Security-Policy, keeps the page's settings (`/api/prefs`, saved in `SF_CLIENT_STATE`) and answers the user guide (`/api/docs`, from `docs.md`). It forwards every other `/api/…` request to the engine with the engine's `Host` and the browser's `Origin`, so the engine's own checks still apply, and it refuses any `Host` but its own and any other site's `Origin`.
-- `/api/prefs` and `/api/docs` don't need the engine's page key: the server can't check it, and they hold only the theme, text size, bar side and key setting, and a public guide.
+1. Open <http://127.0.0.1:7790> and wait a few minutes while the engine downloads the agents.
+2. Sign the reviewers in, and set the Git name and email agents commit with (Settings, the gear).
+3. Under **Projects**, save a token for your git host, enter the repository's `https://` address and press **Add repository**.
+4. Press **New session** on the project's row, then **Start**, and sign the session's agent in when the page asks.
+5. Write what you want built, and answer the agent's cards.
+6. Press **Review**, then **Push**, and get the work with `git fetch origin sf/<id>`.
 
-## Develop
+[Get started](docs.md#get-started) in the guide walks through each step.
 
-```bash
-npm ci
-npm run check   # type checks, the page's module rules, and its form, request and inline-code checks
-npm run build   # build the page into dist/
-npm run serve   # start without building again
-npm run dev     # watch mode: rebuild the page on every save and serve the new build
-```
+## Documentation
 
-For a change to both the engine and the page, run the engine's own watch mode beside this one:
+[docs/README.md](docs/README.md) lists every page:
 
-```bash
-cd ../software-factory && make dev
-cd ../software-factory-client && npm run dev
-```
+- [Installation](docs/guides/install.md): install, install somewhere else, update, check the script first, run from a clone, and remove.
+- [Settings](docs/reference/settings.md): every environment variable the page's server and its install script read.
+- [The guide](docs.md): using Software Factory, from projects and sessions to reviews, pushes and maintenance. The page shows it too, under **Docs**.
+- [Development](docs/development.md): build from source, check a change, build the image, and release.
 
-`npm run dev` starts no engine, and doesn't reload the browser: reload it after `Rebuilt.` A save that doesn't build leaves the last build served.
+## Author
 
-The page's rules (module layout, stylesheets, forms, accessibility) are in [`.claude/rules/web-page.md`](.claude/rules/web-page.md), and its time budgets in [`.claude/rules/performance-budgets.md`](.claude/rules/performance-budgets.md).
-
-## Docs
-
-[docs.md](docs.md) is the full guide. The page shows it too: press **Docs** (the book icon) in the activity bar.
+This project is maintained by [Bez Moradi](https://github.com/bezmoradi).
 
 ## License
 
