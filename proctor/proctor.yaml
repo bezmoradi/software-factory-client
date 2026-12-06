@@ -28,7 +28,7 @@ drivers:
 identities:
   anonymous: { type: none }
 relations:
-  - act: { driver: http, target: "/api/{}" }
+  - act: { driver: http, target: /api/probe }
     shows:
       - { driver: engine, target: messages }
   - act: { driver: web, target: page/ }
