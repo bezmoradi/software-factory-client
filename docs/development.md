@@ -39,7 +39,28 @@ proctor run     # Proctor's specifications of the page's server and the page
 
 Then try the change against an engine, with `npm start` and `SF_ENGINE_DIR`, or `npm run dev` beside the engine's `make dev`. The page's rules (module layout, stylesheets, forms, accessibility) are in [`.claude/rules/web-page.md`](../.claude/rules/web-page.md), and its time budgets in [`.claude/rules/performance-budgets.md`](../.claude/rules/performance-budgets.md).
 
-CI runs `npm run check`, the build and a start of the server on Node.js 22.18.0 and 26.13.1; actionlint, zizmor and shellcheck; the release files with a stand-in digest; and the **Image** job. All four must pass before a pull request merges, and so must the **Proctor verdict** of the Proctor workflow, which runs on pull requests to `main` only ([Proctor](#proctor)).
+`scripts/check.sh` runs the repository's other checks, each by name, as CI does:
+
+```sh
+sh scripts/check.sh no-tests         # no test files, test folders, node:test imports or test frameworks
+sh scripts/check.sh no-comments      # no comments in code or configuration (needs Go)
+sh scripts/check.sh files            # no file over 512 KiB, CRLF, conflict marker, case clash, or code naming a credential store or model key
+sh scripts/check.sh review-workflow  # Claude's review workflow can only review
+sh scripts/check.sh markdown         # markdownlint, with .markdownlint-cli2.jsonc (needs Docker)
+sh scripts/check.sh links            # lychee, offline: links to files and headings resolve (needs Docker)
+sh scripts/check.sh secrets          # gitleaks over the working tree (needs Docker)
+sh scripts/check.sh spelling         # typos 1.52.0, which you install yourself
+```
+
+CI runs `npm run check`, the build and a start of the server on Node.js 22.18.0 and 26.13.1; actionlint, zizmor, shellcheck and the review-workflow check; the release files with a stand-in digest; the **Image** job; and **No tests**, **No comments**, **Files**, **Spelling**, **Markdown**, **Links** and **Secrets** (gitleaks over the whole history). Every one must pass before a pull request merges, and so must the **Proctor verdict** of the Proctor workflow, which runs on pull requests to `main` only ([Proctor](#proctor)).
+
+Every pull request also gets:
+
+- **Claude review** and **Claude approval** (`claude-code-review.yml`): Claude reviews the change against `CLAUDE.md` and `.claude/rules/`, comments on each problem, and approval fails until it approves. It can only read the pull request and comment, which `scripts/check-review-workflow.sh` checks. A pull request that adds or changes this workflow isn't reviewed, since Claude's action runs only a workflow identical to `main`'s.
+- **Workflow guard** (`workflow-guard.yml`): a change to the files that define the checks (`.github/`, `scripts/`, `proctor/`, `package.json`, the lockfile, the TypeScript and lint configuration) fails until the owner adds the `review-override` label after the latest push.
+- **Linked issue** (`pull-requests.yml`): the description must close an issue, such as `Closes #12`.
+
+Mentioning `@claude` in an issue or a pull request comment runs Claude on it (`claude.yml`).
 
 ## Proctor
 
