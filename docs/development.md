@@ -56,7 +56,7 @@ CI runs `npm run check`, the build and a start of the server on Node.js 22.18.0 
 
 Every pull request also gets:
 
-- **Claude review** and **Claude approval** (`claude-code-review.yml`): Claude reviews the change against `CLAUDE.md` and `.claude/rules/`, comments on each problem, and approval fails until it approves. It can only read the pull request and comment, which `scripts/check-review-workflow.sh` checks. A pull request that adds or changes this workflow isn't reviewed, since Claude's action runs only a workflow identical to `main`'s.
+- **Claude review** and **Claude approval** (`claude-code-review.yml`): Claude reviews the change against `CLAUDE.md` and `.claude/rules/`, comments on each problem, and approval fails until it approves. It can only read the pull request and comment, which `scripts/check-review-workflow.sh` checks.
 - **Workflow guard** (`workflow-guard.yml`): a change to the files that define the checks (`.github/`, `scripts/`, `proctor/`, `package.json`, the lockfile, the TypeScript and lint configuration) fails until the owner adds the `review-override` label after the latest push.
 - **Linked issue** (`pull-requests.yml`): the description must close an issue, such as `Closes #12`.
 
