@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: docker run --rm -e GH_TOKEN -v "$PWD:/repo:ro" -w /repo "$ZIZMOR_IMAGE" --strict-collection --no-progress --color never .github
       - name: shellcheck
-        run: docker run --rm --network none -v "$PWD:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -s sh -S warning scripts/install.sh scripts/release-files.sh scripts/check-arch.sh scripts/check-forms.sh scripts/check-page.sh
+        run: docker run --rm --network none -v "$PWD:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -s sh -S warning scripts/install.sh scripts/release-files.sh scripts/check-arch.sh scripts/check-forms.sh scripts/check-page.sh proctor/env/prepare.sh proctor/env/up.sh proctor/env/down.sh proctor/env/tools.sh
       - name: The install template refuses to run
         run: |
           if out=$(sh scripts/install.sh 2>&1); then

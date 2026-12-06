@@ -29,16 +29,50 @@ cd ../software-factory-client && npm run dev
 
 ## Check a change
 
-There are no automated tests.
+There are no automated tests apart from Proctor's specifications ([Proctor](#proctor)).
 
 ```sh
 npm run check   # type checks, the page's module rules, and its form, request and inline-code checks
 npm run build
+proctor run     # Proctor's specifications of the page's server and the page
 ```
 
 Then try the change against an engine, with `npm start` and `SF_ENGINE_DIR`, or `npm run dev` beside the engine's `make dev`. The page's rules (module layout, stylesheets, forms, accessibility) are in [`.claude/rules/web-page.md`](../.claude/rules/web-page.md), and its time budgets in [`.claude/rules/performance-budgets.md`](../.claude/rules/performance-budgets.md).
 
-CI runs `npm run check`, the build and a start of the server on Node.js 22.18.0 and 26.13.1; actionlint, zizmor and shellcheck; the release files with a stand-in digest; and the **Image** job. All four must pass before a pull request merges.
+CI runs `npm run check`, the build and a start of the server on Node.js 22.18.0 and 26.13.1; actionlint, zizmor and shellcheck; the release files with a stand-in digest; and the **Image** job. All four must pass before a pull request merges, and so must the **Proctor verdict** of the Proctor workflow, which runs on pull requests to `main` only ([Proctor](#proctor)).
+
+## Proctor
+
+[Proctor](https://github.com/bezmoradi/proctor) runs the YAML specifications under `proctor/` against the running page's server and the page in headless Chrome, and refuses a pass when a specification was weakened. They are the one exception to "no automated tests" in [`CLAUDE.md`](../CLAUDE.md). Install Proctor's 0.10 series (`proctor version`) and Google Chrome or Chromium, then from the repository root:
+
+```sh
+proctor validate            # every integrity check, without starting anything
+proctor run                 # prepare, start, run every scenario, stop
+proctor env up              # or keep an instance up while you work on the specifications:
+proctor run --reuse-instance 1 --brief
+proctor env down
+proctor diff --base origin/main --working-tree --brief   # before a pull request that touches proctor/
+```
+
+`proctor/env/prepare.sh` runs `npm ci` when `node_modules` is missing and `npm run build`; `up.sh` starts, for each instance, three copies of the page's server from the working tree with `node server/start.ts` and two fake engines, and writes the binding; `down.sh` stops them. `--instances 3` runs on three instances at once, on ports `2771<n>` to `2776<n>`. With `APP_IMAGE` set to an image built with `docker build --target runtime .` (and `APP_BUILT_DIGEST` to its ID), the scripts run the page's server from that image instead, the fake engines in `node` containers, all on a Docker network of the instance's own: this is how CI runs it, and `APP_IMAGE=software-factory-client:local proctor run` tries it locally.
+
+What it covers:
+
+- `specs/server.yaml` (SRV-001 to SRV-008), the page's server's own rules over HTTP: the security headers, the 421 for another `Host`, the 403s for another site's `Sec-Fetch-Site` and `Origin` (which the engine never sees), forwarding with the engine's `Host`, the browser's `Origin` and no proxy headers, the 502 with words when the engine doesn't answer, the guide from `docs.md`, and a theme the page doesn't offer refused and not saved.
+- `specs/page.yaml` (PAGE-001 to PAGE-005), journeys in the browser: the page signs in once, reads the event stream with its key and shows Welcome with no console error or failed request; an engine that refuses the page's address and an engine that's down each show the server's words; **Guides and how-tos** opens the guide; and a theme picked in Settings is saved, so the server serves the page in it.
+
+**The fake engine.** `proctor/environments/fake-engine.mjs` stands in for the engine. `proctor-sim` can't serve `/api/events`, a stream kept open, so it's a small Node.js server of our own: it issues a key at `/api/session` (or refuses it with 403 `origin`, with `FAKE_ENGINE_MODE=refuse`), streams `hello` and `halt` at `/api/events` to a key it issued, answers `/api/update` and the five reads the page makes on load (`/api/projects`, `/api/backup`, `/api/claude-login`, `/api/commit-identity`, `/api/limits`) in the shapes engine 0.3.0 gives with no project or session, answers `/api/probe` for the specifications, 401 to any key it didn't issue and 404 to the rest. It writes each request it gets as one JSON line, which Proctor's `custom` fake reads: the method and path, a few headers (`Host`, `Origin`, `Sec-Fetch-Site` and the proxy headers, never `Authorization`), the body, the status it answered and whether the key was one it issued. When the page starts calling another route on load, add it there with the shape the engine gives, or PAGE-001 fails on the failed request.
+
+**In CI** (`.github/workflows/proctor.yml`, on pull requests to `main` only; pushes to `main` and the release don't run it):
+
+- **Proctor approval** counts the protected changes (everything under `proctor/` and `.github/`) from the commits alone and decides whether the owner approved them: by review, or by the `review-override` label added by `bezmoradi` after the latest push, since the owner can't approve their own pull request.
+- **Proctor build** builds the image (`docker build --target runtime .`) from the tested commit in a job of its own, and passes it and its ID on.
+- **Proctor run** runs `proctor run --authoritative --github-event --base-environment`: Proctor reads the GitHub event before anything from the pull request runs, verifies the job's OIDC token, and starts the environment with the **base** commit's `proctor/env/` scripts, or the pull request's own only with `--approved-head` once the owner approved it. The scripts start the pull request's code only as that image, in containers with every capability dropped, a read-only root, `no-new-privileges`, no Docker socket and only the variables the scripts give them, on a network of their own; they never run `npm` or `node` from the pull request on the job's host. The fake engines are the base commit's script in the pinned `node` image, and each writes its record through a folder mounted into its own container only, so the page's server can't write a record. The job's tokens and the OIDC token stay with Proctor; `--base-environment` passes the scripts only `PATH`, `HOME`, `TMPDIR`, the user and locale variables, Docker's own variables, and `APP_IMAGE` and `APP_BUILT_DIGEST`. What still runs from the pull request on the host is the page's JavaScript inside Proctor's headless Chrome, which can load only the page's own address.
+- **Proctor verdict**, the check to require, passes only for a passing authoritative report of this commit and run.
+
+A change to `proctor/` or `.github/` needs the owner's approval, or the `review-override` label after its latest push; `.github/CODEOWNERS` names the owner for both. The first pull request that adds the suite fails its verdict, since its base has no CODEOWNERS or environment yet ([Proctor's first pull request](https://github.com/bezmoradi/proctor/blob/v0.10.1/docs/guides/ci-github.md#first-pull-request)); require **Proctor verdict** only after it merges.
+
+Never weaken a specification to make a run pass: no removed or loosened assertion, no new waiver without a true reason, no longer wait. A failure the agreed behavior doesn't explain is a bug in the page or its server. A change that alters that behavior on purpose changes the specifications in the same pull request, and says which and why.
 
 ## Build the image locally
 

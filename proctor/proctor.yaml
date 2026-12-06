@@ -1,0 +1,41 @@
+project: software-factory-client
+manifest: manifest.yaml
+protected_owners: ["@bezmoradi"]
+requires:
+  proctor: "0.10"
+drivers:
+  http:
+    official: http
+    policy:
+      reads:
+        - { method: POST, path: /api/docs }
+      shows:
+        - { path: /, acts: [/api/prefs] }
+  down:
+    official: http
+  web:
+    official: browser
+  webr:
+    official: browser
+  webd:
+    official: browser
+  engine:
+    official: fake
+    policy: { mode: custom }
+  enginer:
+    official: fake
+    policy: { mode: custom }
+identities:
+  anonymous: { type: none }
+relations:
+  - act: { driver: http, target: "/api/{}" }
+    shows:
+      - { driver: engine, target: messages }
+  - act: { driver: web, target: page/ }
+    shows:
+      - { driver: http, target: / }
+environment:
+  prepare: env/prepare.sh
+  up: env/up.sh
+  down: env/down.sh
+  instances: { max: 3 }

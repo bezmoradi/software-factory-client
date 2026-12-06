@@ -1,0 +1,172 @@
+scenarios:
+  - id: PAGE-001
+    name: the page opens, gets its key from the engine once, reads the engine's events with it, and shows Welcome with no errors
+    steps:
+      - id: mark
+        do: engine.received
+        save: { mark: $.last_seq }
+        expect: { present: [$.last_seq] }
+      - id: open
+        do: web.open
+        identity: anonymous
+        as: page
+        with: { path: / }
+        expect: { equal: { $.status: 200, $.title: Software Factory } }
+      - id: connected
+        do: engine.received
+        with: { after: "${mark}", where: { $.to: GET /api/events } }
+        eventually: { within: 10s, every: 250ms }
+        expect:
+          equal: { $.count: 1, "$.entries[0].meta.bearer": issued, "$.entries[0].meta.status": 200 }
+      - id: calls
+        do: engine.received
+        with: { after: "${mark}" }
+        eventually: { within: 10s, every: 250ms }
+        expect:
+          count:
+            $.entries: { where: { to: POST /api/session }, is: 1 }
+          any:
+            $.entries: { to: POST /api/update, meta.bearer: issued }
+      - id: welcome
+        do: web.page
+        on: page
+        with: { selectors: { title: "#home-title", gone: "#gone" } }
+        expect:
+          equal:
+            $.selectors.title.text: Software Factory
+            $.selectors.title.visible: true
+            $.selectors.gone.visible: false
+            $.console_errors: []
+            $.failed_requests: []
+
+  - id: PAGE-002
+    name: an engine that refuses the page's address shows the client's words, not a blank page
+    steps:
+      - id: mark
+        do: enginer.received
+        save: { mark: $.last_seq }
+        expect: { present: [$.last_seq] }
+      - id: open
+        do: webr.open
+        identity: anonymous
+        as: page
+        with: { path: / }
+        expect: { equal: { $.status: 200, $.title: Software Factory } }
+      - id: refused
+        do: webr.page
+        on: page
+        with: { selectors: { gone: "#gone", detail: "#gone-detail" } }
+        eventually: { within: 10s, every: 500ms }
+        expect:
+          equal:
+            $.selectors.gone.text: The engine refused this page
+            $.selectors.gone.visible: true
+            $.selectors.detail.text: "The engine doesn't accept this page's address, http://127.0.0.1:2773${instance.index}. Start the engine with SF_CLIENT_ORIGIN=http://127.0.0.1:2773${instance.index} (npm start does), then reload the page."
+      - id: asked
+        do: enginer.received
+        with: { after: "${mark}" }
+        expect:
+          any:
+            $.entries: { to: POST /api/session, meta.status: 403 }
+          none:
+            $.entries: { to: GET /api/events }
+
+  - id: PAGE-003
+    name: with the engine down the page says so and names the engine's address
+    steps:
+      - id: open
+        do: webd.open
+        identity: anonymous
+        as: page
+        with: { path: / }
+        expect: { equal: { $.status: 200, $.title: Software Factory } }
+      - id: down
+        do: webd.page
+        on: page
+        with: { selectors: { gone: "#gone", detail: "#gone-detail" } }
+        eventually: { within: 10s, every: 500ms }
+        expect:
+          equal:
+            $.selectors.gone.text: The engine refused this page
+            $.selectors.gone.visible: true
+            $.selectors.detail.text: "Software Factory's engine doesn't answer at http://127.0.0.1:2776${instance.index}. Start it, then reload the page."
+
+  - id: PAGE-004
+    name: Guides and how-tos on Welcome opens the user guide the page's server answers
+    steps:
+      - id: open
+        do: web.open
+        identity: anonymous
+        as: page
+        with: { path: / }
+        expect: { equal: { $.status: 200, $.title: Software Factory } }
+      - id: docs
+        do: web.click
+        on: page
+        with: { selector: 'button[data-start="docs"]', wait_for: "#docs h1" }
+        waive: { EXE-07: "opening the guide only reads /api/docs from the page's own server; it changes nothing anywhere" }
+        expect: { equal: { $.wait_for_met: true } }
+      - id: guide
+        do: web.page
+        on: page
+        with: { selectors: { heading: "#docs h1", first: 'text="What you need" >> nth=0', welcome: "#welcome" } }
+        eventually: { within: 5s, every: 250ms }
+        expect:
+          equal:
+            $.selectors.heading.text: Docs
+            $.selectors.heading.visible: true
+            $.selectors.first.visible: true
+            $.selectors.welcome.visible: false
+
+  - id: PAGE-005
+    name: picking a theme in Settings saves it, so the page's server serves the page in that theme
+    steps:
+      - id: set-known
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/prefs, headers: { Origin: "http://127.0.0.1:2771${instance.index}" }, body: { theme: dracula } }
+        waive: { FIX-05: "a theme must be one of the eight the stylesheet defines, so it can't hold the run id; this only gives the pick below a known start, and the pick's own check is tied to the theme read just before it" }
+        expect:
+          equal: { $.status: 200, $.body: { ok: true } }
+      - id: known
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        expect:
+          equal: { $.status: 200 }
+          matches: { $.body_text: '(?s).*<html [^>]*data-theme="dracula" .*' }
+        save:
+          before: { from: $.body_text, capture: '<html [^>]*data-theme="([a-z0-9-]+)"' }
+      - id: open
+        do: web.open
+        identity: anonymous
+        as: page
+        with: { path: / }
+        expect: { equal: { $.status: 200, $.title: Software Factory } }
+      - id: shown
+        do: web.page
+        on: page
+        with: { selectors: { root: html, picked: '#theme input[value="dracula"]' } }
+        expect:
+          equal:
+            "$.selectors.root.attributes['data-theme']": dracula
+            "$.selectors.picked.attributes.value": dracula
+      - id: settings
+        do: web.click
+        on: page
+        with: { selector: 'nav.activity button[popovertarget="prefs"]', wait_for: "#theme" }
+        expect: { equal: { $.wait_for_met: true } }
+      - id: pick
+        do: web.click
+        on: page
+        with: { selector: '#theme input[value="solarized-light"]' }
+        expect: { equal: { $.url: "http://127.0.0.1:2771${instance.index}/" } }
+      - id: saved
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        eventually: { within: 5s, every: 250ms }
+        expect:
+          equal: { $.status: 200 }
+          matches: { $.body_text: '(?s).*<html [^>]*data-theme="solarized-light" .*' }
+          excludes: { $.body_text: 'data-theme="${before}"' }

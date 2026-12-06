@@ -1,0 +1,5 @@
+specifications:
+  - id: server
+    path: specs/server.yaml
+  - id: page
+    path: specs/page.yaml
