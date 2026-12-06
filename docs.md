@@ -48,7 +48,8 @@ Software Factory runs Claude Code in sandboxed containers on your own computer, 
 - **Docker** on an `amd64` or `arm64` machine: Docker Desktop on macOS or Windows (on Windows, run the commands in a WSL terminal), or Docker Engine with the Compose plugin on Linux.
   - Docker Engine 28 or later (`docker version`). Older Engines let other machines on your network reach ports published on `127.0.0.1`.
   - Compose 2.24.4 or later (`docker compose version`), but not 5.1.4, which misreads the Compose files.
-- **`curl`**, and `sha256sum` or `shasum`, for the install.
+- **Node.js 22.18 or later** and **git**, to run software-factory-client, which serves the page and starts the engine.
+- **`curl`**, and `sha256sum` or `shasum`, for the engine's install script.
 - **Memory:** each running session and each running reviewer may use 2 GiB and 2 CPUs; the engine 1 GiB, the proxy 256 MiB and the helper 64 MiB. At most 8 reviewers run at once; only `SF_MAX_BOXES` limits sessions. With 8 GiB for Docker, one session and three reviewers fit only below their limits. When memory runs out, Docker stops a session or a reviewer before the engine or the proxy.
 - **Enhanced Container Isolation** in Docker Desktop, if your organization turns it on, blocks the helper unless an administrator allows it. Then no session starts.
 - **A browser on the same computer.** The page is only on `127.0.0.1`. There is no server deployment.
@@ -58,11 +59,21 @@ Software Factory runs Claude Code in sandboxed containers on your own computer, 
 
 ## Configuration
 
-Most settings are on the page. These environment variables are read when the stack starts:
+Most settings are on the page. `npm start` reads these, for the page's server and the engine it starts:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SF_PORT` | `7799` | The page's port on `127.0.0.1` |
+| `SF_CLIENT_PORT` | `7790` | The page's port on `127.0.0.1`. The engine accepts the page only from this address, so `npm start` starts the engine with it |
+| `SF_ENGINE_DIR` | empty | An engine checkout to start with `make up`, in place of a release |
+| `SF_ENGINE_URL` | empty | A running engine's address, `http://127.0.0.1:<port>`: `npm start` then starts no engine. That engine must run with `SF_CLIENT_ORIGIN=http://127.0.0.1:<SF_CLIENT_PORT>` |
+| `SF_CLIENT_STATE` | `~/.config/software-factory-client` | Where the page's theme, text size, bar side and keys setting are saved |
+| `SF_CLIENT_OPEN` | empty | `0` stops `npm start` from opening the browser |
+
+The engine reads these when its stack starts:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SF_PORT` | `7799` | The engine's API port on `127.0.0.1`, which the page's server forwards `/api/…` to |
 | `SF_PREVIEW_PORT` | `7800` | The [preview](#preview)'s port on `127.0.0.1` |
 | `SF_ALLOW` | `api.anthropic.com,claude.ai,claude.com,platform.claude.com` | Hosts agents and reviewers may reach, over HTTPS. Replaces the whole list |
 | `SF_EXTRA_ALLOW` | empty | Hosts added to that list, such as `gateway.example.com` |
@@ -119,19 +130,30 @@ Patterns use `*`, `**` (any number of folders), `?` and `[...]` from the reposit
 
 ## Run it with Docker
 
-### Install a release
-
-**This command runs the install script without checking it: whoever can change this repository's releases decides what runs.** To check it first, use [Check what you install](#check-what-you-install).
+### Install
 
 ```bash
-curl -fsSL https://github.com/bezmoradi/software-factory/releases/latest/download/install.sh | sh
+git clone https://github.com/bezmoradi/software-factory-client.git
+cd software-factory-client
+npm ci
+npm start
 ```
 
-The script checks Docker and Compose, installs into `~/software-factory` (or `SF_HOME`, which can't be a git clone), downloads the release's `compose.yaml` and `compose.release.yaml` and checks their SHA-256, writes `software-factory-socket.yaml`, and runs `docker compose -p software-factory -f compose.yaml -f compose.release.yaml -f software-factory-socket.yaml up -d --wait --remove-orphans`. It changes nothing if a check fails, keeps the volumes, and prints the page's address.
+`npm start` builds the page, starts the engine, serves the page at <http://127.0.0.1:7790> (`SF_CLIENT_PORT`) and opens it. The page's server forwards the page's calls under `/api/` to the engine, so the browser sees one address; it keeps the page's settings and this guide itself. Ctrl-C stops the page's server and leaves the engine running; `npm start` again serves the page and runs the engine's start again, which keeps its volumes.
 
-It starts `engine` (the page and the gate), `helper` (makes the containers) and `egress` (the proxy). Each session runs in `software-factory-box-<box>`, where `<box>` is the id in the page's commands.
+Which engine it starts:
 
-**To upgrade, run the command again** with the same variables. For one version: `curl -fsSL https://github.com/bezmoradi/software-factory/releases/download/v<version>/install.sh | sh`.
+- **A release** (the default): the engine version `engine.json` pins. `npm start` downloads that version's `install.sh`, refuses it unless its SHA-256 is the one `engine.json` pins, and runs it with `SF_CLIENT_ORIGIN` set to the page's address. **No engine release serves the page through this client yet, so `engine.json` pins none and `npm start` stops with that message: use `SF_ENGINE_DIR` until it pins one.**
+- **An engine checkout** (`SF_ENGINE_DIR=/absolute/path/to/software-factory npm start`): runs `make up` there, with `SF_CLIENT_ORIGIN` set. See [Build from source](#build-from-source).
+- **An engine already running** (`SF_ENGINE_URL=http://127.0.0.1:7799 npm start`): starts none. It must run with `SF_CLIENT_ORIGIN=http://127.0.0.1:7790`, or it refuses the page's calls.
+
+### The engine's install script
+
+The engine's `install.sh` checks Docker and Compose, installs into `~/software-factory` (or `SF_HOME`, which can't be a git clone), downloads the release's `compose.yaml` and `compose.release.yaml` and checks their SHA-256, writes `software-factory-socket.yaml`, and runs `docker compose -p software-factory -f compose.yaml -f compose.release.yaml -f software-factory-socket.yaml up -d --wait --remove-orphans`. It changes nothing if a check fails, keeps the volumes, and prints the engine's address.
+
+It starts `engine` (the API and the gate), `helper` (makes the containers) and `egress` (the proxy). Each session runs in `software-factory-box-<box>`, where `<box>` is the id in the page's commands.
+
+**To upgrade,** pull this repository, whose `engine.json` names the engine release it works with, and run `npm ci` and `npm start` again with the same variables.
 
 **After a release install, add `-p software-factory` after `docker compose`** in these docs' commands. `up` and `run` also need `-f compose.yaml -f compose.release.yaml -f software-factory-socket.yaml`, in the install folder. The page's own commands work from any folder.
 
@@ -165,16 +187,18 @@ To develop, or to run code you've read:
 
 ```bash
 git clone https://github.com/bezmoradi/software-factory.git
-cd software-factory
-make up
+git clone https://github.com/bezmoradi/software-factory-client.git
+cd software-factory-client
+npm ci
+SF_ENGINE_DIR="$(cd ../software-factory && pwd)" npm start
 ```
 
-Run later commands in that folder. **`compose.yaml` mounts Docker's socket into the helper too.** `make up` fills in `SF_DOCKER_GID`, waits until the stack is healthy and opens the page. Without `make`, on Linux: `export SF_DOCKER_GID=$(stat -c %g /var/run/docker.sock)`, then `docker compose up -d --build --wait --remove-orphans`.
+Run the engine's later commands in the engine's folder. **`compose.yaml` mounts Docker's socket into the helper too.** `make up` fills in `SF_DOCKER_GID` and waits until the stack is healthy; give it `SF_CLIENT_ORIGIN=http://127.0.0.1:7790` when you run it yourself, or the engine refuses the page. Without `make`, on Linux: `export SF_DOCKER_GID=$(stat -c %g /var/run/docker.sock)`, then `docker compose up -d --build --wait --remove-orphans`.
 
 ### First start
 
 1. **Wait a few minutes for the agents.** The engine downloads Claude Code 2.1.322 from npm and knackpack from GitHub, each checked against a hash. If a download fails, see **Install the agents again** in [Other tasks](#other-tasks).
-2. **Open the page:** <http://127.0.0.1:7799>, or your `SF_PORT`.
+2. **Open the page:** <http://127.0.0.1:7790>, or your `SF_CLIENT_PORT`, if `npm start` didn't.
 3. **Sign the reviewers in** (see [Sign Claude Code in for the reviewers](#sign-claude-code-in-for-the-reviewers)).
 4. **Set the Git name and email** (see [Git name and email](#git-name-and-email)).
 5. **Add a repository and start a session** (see [Usage](#usage)).
@@ -239,7 +263,7 @@ Limits: only the fixed names in `/etc/hosts` resolve (no DNS); git, installs and
 
 ### Usage
 
-1. **Open the page** at <http://127.0.0.1:7799>. Welcome lists the sessions; search and filters are kept in the address.
+1. **Open the page** at <http://127.0.0.1:7790>. Welcome lists the sessions; search and filters are kept in the address.
 2. **Sign the reviewers in** (see [Sign Claude Code in for the reviewers](#sign-claude-code-in-for-the-reviewers)).
 3. **Set the Git name and email** (see [Git name and email](#git-name-and-email)). No session starts until you do.
 4. **Add a project:** under **Projects**, save a token (see [Git host tokens](#git-host-tokens)), enter the `https://` address and press **Add repository**.

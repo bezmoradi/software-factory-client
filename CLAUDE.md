@@ -1,0 +1,17 @@
+# Working on the Software Factory client
+
+## Rules
+
+- **No comments in code or configuration** (TypeScript, CSS, HTML, JSON). Reason: the owner's choice, as in the engine. Put an explanation in a name, a rule file in `.claude/rules/`, or the change's description.
+- **No automated tests.** Check a change with `npm run check` (type checks, the page's module rules in `.dependency-cruiser.json` through `scripts/check-arch.sh`, and `scripts/check-forms.sh` and `scripts/check-page.sh`), `npm run build`, and a run against an engine (`npm start` with `SF_ENGINE_DIR`, or `npm run dev` beside the engine's `make dev`).
+- **The page is only a presentation layer; the engine's API holds every rule** ([`web-page.md`](.claude/rules/web-page.md)). The server in `server/` serves the page, keeps its settings and guide, and forwards `/api/…`; it decides nothing the engine decides.
+- **The server has no runtime dependencies.** It runs on Node's own `node:http`, with Node's type stripping, so `npm start` runs `server/start.ts` directly. Development dependencies are pinned in `package-lock.json`, under licenses compatible with MIT.
+- **No model credential passes through this repository's code.** The page passes what a person pastes to the engine, which hands it on as the engine's rules say; the server forwards it without reading or logging it.
+- **Commit only when the owner asks.**
+
+## Rule files
+
+| Rule file | Covers |
+|---|---|
+| [`web-page.md`](.claude/rules/web-page.md) | Where the page's modules live and how they're named and imported, the stylesheet layout the server reads, that the page is only a presentation layer, forms and dialogs, components, and the accessibility baseline (WCAG 2.2 AA) |
+| [`performance-budgets.md`](.claude/rules/performance-budgets.md) | The page's three time budgets and how to measure them in the containerized Chromium |
