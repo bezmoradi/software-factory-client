@@ -16,7 +16,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "rootDir": ".",
-    "outDir": "../internal/adapters/http/page/dist",
+    "outDir": "dist",
     "skipLibCheck": true,
     "types": []
   },
