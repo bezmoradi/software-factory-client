@@ -14,7 +14,7 @@
     "dev": "node server/dev.ts"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "26.6.11",
     "dependency-cruiser": "18.9.0",
     "typescript": "7.0.2"
   }
