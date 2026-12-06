@@ -136,7 +136,7 @@ Patterns use `*`, `**` (any number of folders), `?` and `[...]` from the reposit
 curl -fsSL https://github.com/bezmoradi/software-factory-client/releases/latest/download/install.sh | sh
 ```
 
-The script installs the engine release the client pins, then runs the page's server in a container on the engine's network, published on `127.0.0.1:7790` only, and opens the page. Run it again to upgrade. [Install](https://github.com/bezmoradi/software-factory-client/blob/main/docs/install.md) has what it does, its settings and how to check it.
+The script installs the engine release the client pins, then runs the page's server in a container on the engine's network, published on `127.0.0.1:7790` only, and opens the page. Run it again to upgrade. [Installation](https://github.com/bezmoradi/software-factory-client/blob/main/docs/guides/install.md) has what it does, its settings and how to check it.
 
 From a clone, with Node.js and git:
 
