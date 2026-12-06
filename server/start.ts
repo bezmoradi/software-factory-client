@@ -27,7 +27,7 @@ async function startFromCheckout(dir: string, origin: string): Promise<void> {
 async function startRelease(origin: string): Promise<void> {
   const pin = JSON.parse(await readFile(join(root, 'engine.json'), 'utf8')) as Pin
   if (!/^\d+\.\d+\.\d+$/.test(pin.version) || !/^[0-9a-f]{64}$/.test(pin.installSha256)) {
-    stop('engine.json pins no engine release yet, since no release serves the page through this client. Set SF_ENGINE_DIR to an engine checkout, or SF_ENGINE_URL to a running engine started with SF_CLIENT_ORIGIN.')
+    stop('engine.json pins no engine release: it needs a version such as 0.3.0 and the SHA-256 of that release\'s install.sh. Set SF_ENGINE_DIR to an engine checkout, or SF_ENGINE_URL to a running engine started with SF_CLIENT_ORIGIN.')
   }
   const url = `https://github.com/bezmoradi/software-factory/releases/download/v${pin.version}/install.sh`
   say(`Downloading the engine's install script for ${pin.version}.`)

@@ -18,7 +18,7 @@ npm start
 
 `npm start` builds the page, starts the engine, serves the page at <http://127.0.0.1:7790> and opens it. Ctrl-C stops the page's server and leaves the engine running.
 
-**No engine release works with this client yet**, so `engine.json` pins none and a plain `npm start` stops and says so. Until it pins one, start the engine from a checkout:
+`engine.json` pins the engine release it starts, 0.3.0: `npm start` downloads that release's `install.sh`, runs it only if its SHA-256 is the pinned one, and the engine keeps its files in `~/software-factory`. To start the engine from a checkout instead:
 
 ```bash
 git clone https://github.com/bezmoradi/software-factory.git ../software-factory
