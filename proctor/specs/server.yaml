@@ -1,0 +1,129 @@
+scenarios:
+  - id: SRV-001
+    name: the page is served with its security headers
+    steps:
+      - id: page
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        expect:
+          equal:
+            $.status: 200
+            $.headers.content-type: [text/html; charset=utf-8]
+            $.headers.x-frame-options: [DENY]
+            $.headers.x-content-type-options: [nosniff]
+            $.headers.referrer-policy: [no-referrer]
+            $.headers.cache-control: [no-store]
+            $.headers.content-security-policy: ["default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"]
+          contains: { $.body_text: "<title>Software Factory</title>" }
+
+  - id: SRV-002
+    name: a request for another host name is refused with words
+    steps:
+      - id: other-host
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: /, host: other.localhost }
+        expect:
+          equal:
+            $.status: 421
+            $.body.error: host
+            $.body.message: "The page answers only at http://127.0.0.1:2771${instance.index}. Open it there."
+
+  - id: SRV-003
+    name: a request another site started is refused with words
+    steps:
+      - id: cross-site
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: /, headers: { Sec-Fetch-Site: cross-site } }
+        expect:
+          equal: { $.status: 403, $.body.error: site, $.body.message: "The page's server takes requests only from its own page, not from another site." }
+
+  - id: SRV-004
+    name: a call from another site's page is refused and never reaches the engine
+    steps:
+      - id: foreign
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/probe, headers: { Origin: "https://evil.example", X-Probe: "foreign-${run.id}" }, body: { probe: "${run.id}" } }
+        expect:
+          equal: { $.status: 403, $.body.error: origin, $.body.message: "The page's server takes requests only from its own page. Open the page at its own address." }
+      - id: not-forwarded
+        do: engine.received
+        with: { text_contains: "foreign-${run.id}" }
+        expect: { equal: { $.count: 0 } }
+
+  - id: SRV-005
+    name: a call from the page reaches the engine with the engine's Host and the page's Origin, and the engine's answer comes back
+    steps:
+      - id: call
+        do: http.request
+        identity: anonymous
+        with:
+          method: POST
+          path: /api/probe
+          headers: { Origin: "http://127.0.0.1:2771${instance.index}", Sec-Fetch-Site: same-origin, X-Probe: "page-${run.id}" }
+          body: { probe: "${run.id}" }
+        expect:
+          equal: { $.status: 401, $.body.error: token, $.body.message: "The page's key is missing or isn't one the engine issued. Reload the page to sign in." }
+      - id: forwarded
+        do: engine.received
+        with: { text_contains: "page-${run.id}" }
+        expect:
+          equal:
+            $.count: 1
+            "$.entries[0].to": POST /api/probe
+            "$.entries[0].body.probe": "${run.id}"
+            "$.entries[0].headers.host": ["127.0.0.1:2772${instance.index}"]
+            "$.entries[0].headers.origin": ["http://127.0.0.1:2771${instance.index}"]
+            "$.entries[0].headers.sec-fetch-site": [same-origin]
+            "$.entries[0].meta.bearer": none
+          absent:
+            - "$.entries[0].headers.forwarded"
+            - "$.entries[0].headers.x-forwarded-for"
+            - "$.entries[0].headers.x-forwarded-host"
+            - "$.entries[0].headers.via"
+
+  - id: SRV-006
+    name: the engine down is answered 502 with words that name its address
+    steps:
+      - id: call
+        do: down.request
+        identity: anonymous
+        with: { method: POST, path: /api/probe, headers: { Sec-Fetch-Site: same-origin }, body: { probe: "${run.id}" } }
+        waive: { EXE-07: "no engine listens at the address this page's server forwards to, so the call reaches nothing any driver could read" }
+        expect:
+          equal:
+            $.status: 502
+            $.body.error: engine
+            $.body.message: "Software Factory's engine doesn't answer at http://127.0.0.1:2776${instance.index}. Start it, then reload the page."
+
+  - id: SRV-007
+    name: the user guide is answered by the page's server from docs.md
+    steps:
+      - id: docs
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/docs, headers: { Origin: "http://127.0.0.1:2771${instance.index}" }, body: {} }
+        expect:
+          equal: { $.status: 200 }
+          contains: { $.body.text: ["\n# Software Factory\n", "## What you need"] }
+
+  - id: SRV-008
+    name: a theme the page doesn't offer is refused and not saved
+    steps:
+      - id: refused
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/prefs, headers: { Origin: "http://127.0.0.1:2771${instance.index}" }, body: { theme: "made-up-${run.id}" } }
+        expect:
+          equal: { $.status: 400, $.body.error: prefs, $.body.message: "Only a theme, text size, bar side and key setting the page offers are saved. Reload the page and pick again." }
+      - id: page
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        expect:
+          equal: { $.status: 200 }
+          contains: { $.body_text: "<title>Software Factory</title>" }
+          excludes: { $.body_text: "made-up-${run.id}" }

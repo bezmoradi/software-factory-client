@@ -1,0 +1,5 @@
+[default]
+extend-ignore-re = ["(?s)-----BEGIN [A-Z ]+-----.*?-----END [A-Z ]+-----", "/[gimsuvy]{2,}\\b"]
+
+[default.extend-identifiers]
+enginer = "enginer"
