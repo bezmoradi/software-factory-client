@@ -37,6 +37,24 @@ export function engineURL(): URL {
   return u
 }
 
+export type Dial = { hostname: string, port: number }
+
+export function engineDial(engine: URL): Dial {
+  const v = env.SF_ENGINE_DIAL
+  if (v === undefined || v === '') return { hostname: engine.hostname, port: Number(engine.port) }
+  const m = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?):(\d+)$/.exec(v)
+  const n = m ? Number(m[2]) : 0
+  if (!m || n < 1 || n > 65535) stop(`SF_ENGINE_DIAL must be a container name and port, such as engine-page:8080, got ${v}.`)
+  return { hostname: m[1]!, port: n }
+}
+
+export function listenAddress(): string {
+  const v = env.SF_CLIENT_LISTEN
+  if (v === undefined || v === '' || v === '127.0.0.1') return '127.0.0.1'
+  if (v === '0.0.0.0') return v
+  stop(`SF_CLIENT_LISTEN must be 127.0.0.1 or, inside a container, 0.0.0.0, got ${v}.`)
+}
+
 export function clientPort(): number {
   return port('SF_CLIENT_PORT', 7790)
 }

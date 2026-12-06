@@ -48,7 +48,7 @@ Software Factory runs Claude Code in sandboxed containers on your own computer, 
 - **Docker** on an `amd64` or `arm64` machine: Docker Desktop on macOS or Windows (on Windows, run the commands in a WSL terminal), or Docker Engine with the Compose plugin on Linux.
   - Docker Engine 28 or later (`docker version`). Older Engines let other machines on your network reach ports published on `127.0.0.1`.
   - Compose 2.24.4 or later (`docker compose version`), but not 5.1.4, which misreads the Compose files.
-- **Node.js 22.18 or later** and **git**, to run software-factory-client, which serves the page and starts the engine.
+- **Node.js 22.18 or later** and **git**, only to run the page from a clone (`npm start`); the one-command install needs neither.
 - **`curl`**, and `sha256sum` or `shasum`, for the engine's install script.
 - **Memory:** each running session and each running reviewer may use 2 GiB and 2 CPUs; the engine 1 GiB, the proxy 256 MiB and the helper 64 MiB. At most 8 reviewers run at once; only `SF_MAX_BOXES` limits sessions. With 8 GiB for Docker, one session and three reviewers fit only below their limits. When memory runs out, Docker stops a session or a reviewer before the engine or the proxy.
 - **Enhanced Container Isolation** in Docker Desktop, if your organization turns it on, blocks the helper unless an administrator allows it. Then no session starts.
@@ -133,6 +133,14 @@ Patterns use `*`, `**` (any number of folders), `?` and `[...]` from the reposit
 ### Install
 
 ```bash
+curl -fsSL https://github.com/bezmoradi/software-factory-client/releases/latest/download/install.sh | sh
+```
+
+The script installs the engine release the client pins, then runs the page's server in a container on the engine's network, published on `127.0.0.1:7790` only, and opens the page. Run it again to upgrade. [Install](https://github.com/bezmoradi/software-factory-client/blob/main/docs/install.md) has what it does, its settings and how to check it.
+
+From a clone, with Node.js and git:
+
+```bash
 git clone https://github.com/bezmoradi/software-factory-client.git
 cd software-factory-client
 npm ci
@@ -143,7 +151,7 @@ npm start
 
 Which engine it starts:
 
-- **A release** (the default): the engine version `engine.json` pins. `npm start` downloads that version's `install.sh`, refuses it unless its SHA-256 is the one `engine.json` pins, and runs it with `SF_CLIENT_ORIGIN` set to the page's address. **No engine release serves the page through this client yet, so `engine.json` pins none and `npm start` stops with that message: use `SF_ENGINE_DIR` until it pins one.**
+- **A release** (the default): the engine version `engine.json` pins. `npm start` downloads that version's `install.sh`, refuses it unless its SHA-256 is the one `engine.json` pins, and runs it with `SF_CLIENT_ORIGIN` set to the page's address.
 - **An engine checkout** (`SF_ENGINE_DIR=/absolute/path/to/software-factory npm start`): runs `make up` there, with `SF_CLIENT_ORIGIN` set. See [Build from source](#build-from-source).
 - **An engine already running** (`SF_ENGINE_URL=http://127.0.0.1:7799 npm start`): starts none. It must trust the page's address: the engine's `compose.yaml` trusts `http://127.0.0.1:7790` unless `SF_CLIENT_ORIGIN` says otherwise, so only a page on another `SF_CLIENT_PORT` needs `SF_CLIENT_ORIGIN` set when the engine starts. Otherwise the page says the engine refused it.
 
@@ -955,6 +963,7 @@ After a release install, add `-p software-factory` after `docker compose` in the
 
 ### Upgrade
 
+- **With the one-command install:** run it again. It installs the engine release the newest client pins, then the newest page, and keeps the volumes.
 - **With `npm start`:** in your clone of software-factory-client, `git pull`, `npm ci`, then `npm start` with the same variables. The client names the engine release it works with, so the engine moves with it.
 - **Engine from source:** `git pull` in the engine's clone and in the client's, then `SF_ENGINE_DIR=<the engine's folder> npm start` in the client's.
 

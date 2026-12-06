@@ -7,6 +7,7 @@
 - **The page is only a presentation layer; the engine's API holds every rule** ([`web-page.md`](.claude/rules/web-page.md)). The server in `server/` serves the page, keeps its settings and guide, and forwards `/api/…`; it decides nothing the engine decides.
 - **The server has no runtime dependencies.** It runs on Node's own `node:http`, with Node's type stripping, so `npm start` runs `server/start.ts` directly. Development dependencies are pinned in `package-lock.json`, under licenses compatible with MIT.
 - **No model credential passes through this repository's code.** The page passes what a person pastes to the engine, which hands it on as the engine's rules say; the server forwards it without reading or logging it.
+- **The release installs the page as a container image** ([`docs/development.md`](docs/development.md#releasing)). A change to `Dockerfile`, `compose.yaml`, `scripts/install.sh`, `scripts/release-files.sh` or `.github/workflows/release.yml` is checked with `docker build --target runtime .`, `sh scripts/release-files.sh 0.0.0 ghcr.io/bezmoradi/software-factory-client sha256:<64 hex> <folder>`, and an install run against a running engine; `compose.yaml` keeps the placeholder digest, which only a release fills in.
 - **Commit only when the owner asks.**
 
 ## Rule files

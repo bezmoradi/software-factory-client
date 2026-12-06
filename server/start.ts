@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, platform, tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
-import { clientPort as portOfClient, engineURL, root, say, stateDir as stateOf, stop } from './config.ts'
+import { clientPort as portOfClient, engineDial, engineURL, listenAddress, root, say, stateDir as stateOf, stop } from './config.ts'
 import { serve } from './main.ts'
 
 type Pin = { version: string, installSha256: string }
@@ -67,7 +67,7 @@ try {
 }
 
 try {
-  await serve({ port: clientPort, engine, dist: join(root, 'dist'), stateDir })
+  await serve({ port: clientPort, engine, dial: engineDial(engine), listen: listenAddress(), dist: join(root, 'dist'), stateDir })
 } catch (err) {
   stop(`the page's server didn't start on ${origin}: ${err instanceof Error ? err.message : String(err)}. Set SF_CLIENT_PORT to another port.`)
 }
