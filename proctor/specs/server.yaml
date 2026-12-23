@@ -127,3 +127,133 @@ scenarios:
           equal: { $.status: 200 }
           contains: { $.body_text: "<title>Software Factory</title>" }
           excludes: { $.body_text: "made-up-${run.id}" }
+
+  - id: SRV-009
+    name: settings saved at the same moment are all kept
+    steps:
+      - id: set-known
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/prefs, headers: { Origin: "http://127.0.0.1:2771${instance.index}" }, body: { theme: dracula, scale: 125, bar: right, keys: "off" } }
+        expect:
+          equal: { $.status: 200, $.body: { ok: true } }
+      - id: known
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        expect:
+          equal: { $.status: 200 }
+          matches: { $.body_text: '(?s).*<html [^>]*data-theme="dracula" data-scale="125" data-bar="right" data-keys="off".*' }
+        save:
+          before: { from: $.body_text, capture: '<html [^>]*(data-theme="[a-z0-9-]+" data-scale="[0-9]+" data-bar="[a-z]+" data-keys="[a-z]+")' }
+      - id: save-together
+        do: sender.request
+        identity: anonymous
+        with:
+          method: POST
+          path: /send
+          body:
+            requests:
+              - { method: POST, path: /api/prefs, headers: [[Host, "127.0.0.1:2771${instance.index}"], [Origin, "http://127.0.0.1:2771${instance.index}"], [Content-Type, application/json]], text: '{"theme":"solarized-dark"}' }
+              - { method: POST, path: /api/prefs, headers: [[Host, "127.0.0.1:2771${instance.index}"], [Origin, "http://127.0.0.1:2771${instance.index}"], [Content-Type, application/json]], text: '{"scale":100}' }
+              - { method: POST, path: /api/prefs, headers: [[Host, "127.0.0.1:2771${instance.index}"], [Origin, "http://127.0.0.1:2771${instance.index}"], [Content-Type, application/json]], text: '{"bar":"left"}' }
+              - { method: POST, path: /api/prefs, headers: [[Host, "127.0.0.1:2771${instance.index}"], [Origin, "http://127.0.0.1:2771${instance.index}"], [Content-Type, application/json]], text: '{"keys":"on"}' }
+        expect:
+          equal:
+            $.status: 200
+            $.body.answers: [{ status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }]
+      - id: all-kept
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        expect:
+          equal: { $.status: 200 }
+          matches: { $.body_text: '(?s).*<html [^>]*data-theme="solarized-dark" data-scale="100" data-bar="left" data-keys="on".*' }
+          excludes: { $.body_text: "${before}" }
+
+  - id: SRV-010
+    name: a request that names two hosts is refused with words and never reaches the engine
+    steps:
+      - id: two-hosts
+        do: sender.request
+        identity: anonymous
+        with:
+          method: POST
+          path: /send
+          body:
+            requests:
+              - { method: POST, path: /api/probe, headers: [[Host, "127.0.0.1:2771${instance.index}"], [Host, other.localhost], [X-Probe, "hosts-${run.id}"]] }
+        expect:
+          equal:
+            $.status: 200
+            $.body.answers: [{ status: 400, body: { error: host, message: "The request must name its host once. Send one Host header." } }]
+      - id: not-forwarded
+        do: engine.received
+        with: { text_contains: "hosts-${run.id}" }
+        expect: { equal: { $.count: 0 } }
+
+  - id: SRV-011
+    name: a settings save without an Origin is refused with words and not saved
+    steps:
+      - id: refused
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/prefs, body: { theme: "no-origin-${run.id}" } }
+        expect:
+          equal: { $.status: 403, $.body.error: origin, $.body.message: "The page's server takes requests only from its own page. Open the page at its own address." }
+      - id: page
+        do: http.request
+        identity: anonymous
+        with: { method: GET, path: / }
+        expect:
+          equal: { $.status: 200 }
+          contains: { $.body_text: "<title>Software Factory</title>" }
+          excludes: { $.body_text: "no-origin-${run.id}" }
+
+  - id: SRV-012
+    name: the user guide asked for without an Origin is refused with words
+    steps:
+      - id: refused
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/docs, body: {} }
+        expect:
+          equal: { $.status: 403, $.body.error: origin, $.body.message: "The page's server takes requests only from its own page. Open the page at its own address." }
+
+tables:
+  - id: SRV-T01
+    name: a body sent in chunks reaches the engine as that request's body, never as a request of its own
+    steps:
+      - id: send
+        do: sender.request
+        identity: anonymous
+        with:
+          method: POST
+          path: /send
+          body:
+            requests:
+              - method: "${row.method}"
+                path: /api/probe
+                headers:
+                  - [Host, "127.0.0.1:2771${instance.index}"]
+                  - [Transfer-Encoding, chunked]
+                  - [X-Probe, "${row.method}-${run.id}"]
+                text: "POST /api/hidden-${row.method}-${run.id} HTTP/1.1\r\nHost: 127.0.0.1:2772${instance.index}\r\nContent-Length: 0\r\n\r\n"
+        expect:
+          equal: { $.status: 200, "$.body.answers[0].status": 401 }
+      - id: forwarded
+        do: engine.received
+        with: { text_contains: "${row.method}-${run.id}" }
+        expect:
+          equal:
+            $.count: 1
+            "$.entries[0].to": "${row.method} /api/probe"
+            "$.entries[0].headers.x-probe": ["${row.method}-${run.id}"]
+            "$.entries[0].body": "POST /api/hidden-${row.method}-${run.id} HTTP/1.1\r\nHost: 127.0.0.1:2772${instance.index}\r\nContent-Length: 0\r\n\r\n"
+    columns: [case, method]
+    rows:
+      - [chunked_get, GET]
+      - [chunked_head, HEAD]
+      - [chunked_options, OPTIONS]
+      - [chunked_delete, DELETE]
+      - [chunked_post, POST]

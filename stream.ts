@@ -90,7 +90,6 @@ async function restarted(): Promise<boolean> {
   return res?.status === 404
 }
 
-
 export function ensure(sid: string): Session {
   let s = sessions.get(sid)
   if (s) return s
@@ -272,7 +271,8 @@ export function startStream({ onEvent, markCheckpoint }: StreamDeps): Stream {
         }
       }
     } catch {
-      state.note = refusal || (again ? 'Signing in again…' : 'The engine may have stopped. Retrying…')
+      if (refusal) state.note = refusal.message
+      else state.note = again ? 'Signing in again…' : 'The engine may have stopped. Retrying…'
     }
     if (gen !== generation) return
     reading = null
@@ -281,7 +281,10 @@ export function startStream({ onEvent, markCheckpoint }: StreamDeps): Stream {
     state.stream = ''
     state.note = state.note || 'Reconnecting…'
     paint()
-    lost ||= setTimeout(() => showGone(refusal ? 'The engine refused this page' : 'Disconnected from the engine', refusal || 'Retrying…', false, true), 3000)
+    lost ||= setTimeout(() => {
+      const why = refusal ?? { head: 'Disconnected from the engine', message: 'Retrying…' }
+      showGone(why.head, why.message, false, true)
+    }, 3000)
     setTimeout(connect, retry)
     retry = Math.min(retry * 2, 10000)
   }

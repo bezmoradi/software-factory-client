@@ -14,6 +14,8 @@ export type Options = {
 
 type Asset = { body: Buffer, kind: string }
 
+type Saved = 'ok' | 'bad' | 'failed'
+
 type Prefs = { theme?: string, scale?: number, bar?: string, keys?: string }
 
 const pageCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
@@ -29,6 +31,7 @@ const prefsFile = 'prefs.json'
 
 const said = {
   host: (origin: string) => `The page answers only at ${origin}. Open it there.`,
+  hosts: 'The request must name its host once. Send one Host header.',
   origin: "The page's server takes requests only from its own page. Open the page at its own address.",
   site: "The page's server takes requests only from its own page, not from another site.",
   route: "The page's server has no such route.",
@@ -63,7 +66,7 @@ export async function serve(o: Options): Promise<Serving> {
     return index.replace(indexMarks, marks)
   }
 
-  const savePrefs = async (update: Record<string, unknown>): Promise<'ok' | 'bad' | 'failed'> => {
+  const savePrefs = async (update: Record<string, unknown>): Promise<Saved> => {
     const keys = Object.keys(update)
     if (keys.length === 0) return 'bad'
     const next: Prefs = { ...saved }
@@ -84,6 +87,13 @@ export async function serve(o: Options): Promise<Serving> {
     return 'ok'
   }
 
+  let lastSave: Promise<unknown> = Promise.resolve()
+  const savePrefsInTurn = (update: Record<string, unknown>): Promise<Saved> => {
+    const save = lastSave.then(() => savePrefs(update))
+    lastSave = save.catch(() => undefined)
+    return save
+  }
+
   const local = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
     if (req.method !== 'POST') return refuse(res, 405, 'method', said.method)
     if (req.headers.origin !== origin) return refuse(res, 403, 'origin', said.origin)
@@ -94,7 +104,7 @@ export async function serve(o: Options): Promise<Serving> {
       if (Object.keys(body).length !== 0) return refuse(res, 400, 'fields', said.fields)
       return send(res, 200, { text: docs })
     }
-    const result = await savePrefs(body)
+    const result = await savePrefsInTurn(body)
     if (result === 'bad') return refuse(res, 400, 'prefs', said.prefs)
     if (result === 'failed') return refuse(res, 500, 'server', said.saveFailed)
     send(res, 200, { ok: true })
@@ -104,6 +114,7 @@ export async function serve(o: Options): Promise<Serving> {
     setPageHeaders(res)
     const url = req.url ?? '/'
     const path = url.split('?')[0] ?? '/'
+    if (req.headersDistinct.host?.length !== 1) return refuse(res, 400, 'host', said.hosts)
     if (req.headers.host !== host) return refuse(res, 421, 'host', said.host(origin))
     const site = req.headers['sec-fetch-site']
     if (site !== undefined && site !== 'same-origin' && site !== 'none') return refuse(res, 403, 'site', said.site)
@@ -142,6 +153,8 @@ function forward(req: IncomingMessage, res: ServerResponse, engine: URL, dial: {
   for (const [k, v] of Object.entries(req.headers)) {
     if (v !== undefined && !hopByHop.has(k)) headers[k] = v
   }
+  const framing = req.headers['transfer-encoding']
+  if (framing !== undefined) headers['transfer-encoding'] = framing
   headers.host = engine.host
   const up = request({ hostname: dial.hostname, port: dial.port, method: req.method, path: req.url, headers })
   up.on('response', answer => {

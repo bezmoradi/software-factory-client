@@ -27,7 +27,7 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           OWNER: bezmoradi
-          GUARDED: '^(\.github/|scripts/|proctor/|package\.json$|package-lock\.json$|tsconfig\.json$|server/tsconfig\.json$|\.dependency-cruiser\.json$|\.gitleaks\.toml$|\.typos\.toml$|\.markdownlint-cli2\.jsonc$|compose\.yaml$|\.gitattributes$|\.gitmodules$|\.lfsconfig$|CODEOWNERS$|docs/CODEOWNERS$)'
+          GUARDED: '^(\.github/|scripts/|proctor/|package\.json$|package-lock\.json$|tsconfig\.json$|server/tsconfig\.json$|\.dependency-cruiser\.json$|\.gitleaks\.toml$|\.typos\.toml$|\.golangci\.yml$|\.markdownlint-cli2\.jsonc$|compose\.yaml$|\.gitattributes$|\.gitmodules$|\.lfsconfig$|CODEOWNERS$|docs/CODEOWNERS$)'
         run: |
           set -euo pipefail
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" > "$RUNNER_TEMP/files.json"

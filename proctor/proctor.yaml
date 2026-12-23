@@ -2,7 +2,7 @@ project: software-factory-client
 manifest: manifest.yaml
 protected_owners: ["@bezmoradi"]
 requires:
-  proctor: "0.10"
+  proctor: "0.25"
 drivers:
   http:
     official: http
@@ -12,6 +12,8 @@ drivers:
       shows:
         - { path: /, acts: [/api/prefs] }
   down:
+    official: http
+  sender:
     official: http
   web:
     official: browser
@@ -30,6 +32,10 @@ identities:
 relations:
   - act: { driver: http, target: /api/probe }
     shows:
+      - { driver: engine, target: messages }
+  - act: { driver: sender, target: /send }
+    shows:
+      - { driver: http, target: / }
       - { driver: engine, target: messages }
   - act: { driver: web, target: page/ }
     shows:
