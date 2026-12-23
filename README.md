@@ -56,6 +56,10 @@ The script checks Docker and Compose, installs the engine release this client pi
 - [The guide](docs.md): using Software Factory, from projects and sessions to reviews, pushes and maintenance. The page shows it too, under **Docs**.
 - [Development](docs/development.md): build from source, check a change, build the image, and release.
 
+## Contributing
+
+We accept issues, not pull requests. Report a bug or suggest an idea or an improvement in an issue, and we analyze it and make the change ourselves: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+
 ## Author
 
 This project is maintained by [Bez Moradi](https://github.com/bezmoradi).
