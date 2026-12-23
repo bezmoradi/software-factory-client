@@ -43,7 +43,7 @@ Then try the change against an engine, with `npm start` and `SF_ENGINE_DIR`, or 
 
 ```sh
 sh scripts/check.sh no-tests         # no test files, test folders, node:test imports or test frameworks
-sh scripts/check.sh no-comments      # no comments in code or configuration (needs Go)
+sh scripts/check.sh no-comments      # no comments or suppressions, and no file type the check can't read (needs Go)
 sh scripts/check.sh go-lint          # golangci-lint on scripts/nocomments, with .golangci.yml (needs Docker)
 sh scripts/check.sh files            # no file over 512 KiB, CRLF, conflict marker, case clash, or code naming a credential store or model key
 sh scripts/check.sh review-workflow  # Claude's review workflow can only review
@@ -51,6 +51,12 @@ sh scripts/check.sh markdown         # markdownlint, with .markdownlint-cli2.jso
 sh scripts/check.sh links            # lychee, offline: links to files and headings resolve (needs Docker)
 sh scripts/check.sh secrets          # gitleaks over the working tree (needs Docker)
 sh scripts/check.sh spelling         # typos 1.52.0, which you install yourself
+```
+
+Turn on the Git hook once in each clone. It runs `sh scripts/check.sh no-comments` before every commit, and stops the commit when the check fails:
+
+```sh
+git config core.hooksPath scripts/hooks
 ```
 
 CI runs `npm run check`, the build and a start of the server on Node.js 22.18.0 and 26.13.1; actionlint, zizmor, shellcheck, golangci-lint and the review-workflow check; the release files with a stand-in digest; the **Image** job; and **No tests**, **No comments**, **Files**, **Spelling**, **Markdown**, **Links** and **Secrets** (gitleaks over the whole history). Every one must pass before a pull request merges, and so must the **Proctor verdict** of the Proctor workflow, which runs on pull requests to `main` only ([Proctor](#proctor)).
