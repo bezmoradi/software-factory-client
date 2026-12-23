@@ -7,7 +7,7 @@ name=$PROCTOR_INSTANCE_NAME
 status=0
 
 if [ "$(cat "$dir/mode" 2>/dev/null)" = docker ]; then
-  for c in page-ok page-refuse page-down engine-ok engine-refuse; do
+  for c in page-ok page-refuse page-down engine-ok engine-refuse sender; do
     docker rm --force "$name-$c" >/dev/null 2>&1 || true
   done
   docker network rm "$name" >/dev/null 2>&1 || true
@@ -17,7 +17,7 @@ if [ "$(cat "$dir/mode" 2>/dev/null)" = docker ]; then
   fi
 fi
 
-for p in page-ok page-refuse page-down engine-ok engine-refuse; do
+for p in page-ok page-refuse page-down engine-ok engine-refuse sender; do
   pidfile=$dir/$p.pid
   if [ -f "$pidfile" ]; then
     pid=$(cat "$pidfile")
