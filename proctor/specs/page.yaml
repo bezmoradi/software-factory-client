@@ -87,7 +87,7 @@ scenarios:
         eventually: { within: 10s, every: 500ms }
         expect:
           equal:
-            $.selectors.gone.text: The engine refused this page
+            $.selectors.gone.text: The engine doesn’t answer
             $.selectors.gone.visible: true
             $.selectors.detail.text: "Software Factory's engine doesn't answer at http://127.0.0.1:2776${instance.index}. Start it, then reload the page."
 
