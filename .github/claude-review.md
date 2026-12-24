@@ -76,6 +76,6 @@ Your last message is the whole report, in Markdown and in simple words. It is po
 3. **Findings**, most serious first. Each one is headed `### [Severity] what fails` and gives Where (`path:line`), Trigger, Consequence, Proof and Fix.
 4. **Open risks**, if there are any.
 5. **What I checked:** the files you read in full, skimmed or didn't read; the commands you ran, with their results; each acceptance criterion as met, not met or not checked; and what nobody has checked.
-6. The verdict, alone on the last line and exactly one of these, because the workflow reads it: `Verdict: block`, `Verdict: unsure` or `Verdict: pass`.
+6. The verdict, alone on the last line and exactly one of these, because the workflow reads it: `Verdict: block`, `Verdict: unsure` or `Verdict: pass`. Only `pass` opens the merge.
 
 `Verdict: block` goes with the first title, `Verdict: unsure` with the second and `Verdict: pass` with the third. Use `unsure` when an open risk could turn out to be Critical or High.

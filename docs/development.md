@@ -66,7 +66,7 @@ CI (`.github/workflows/ci.yml`) runs on pull requests, on `main` and every Monda
 | Name | Checks |
 |---|---|
 | `tests` | no test files, test folders, `node:test` imports or test frameworks |
-| `files` | no file over 512 KiB, CRLF, conflict marker, case clash, `.npmrc` or `npm-shrinkwrap.json`, and no code that names a credential store or a model key |
+| `files` | no file over 512 KiB, CRLF, conflict marker, case clash, unusual character in a path, `.npmrc` or `npm-shrinkwrap.json`, and no code that names a credential store or a model key |
 | `spelling` | typos, with `.typos.toml` |
 | `actionlint`, `zizmor` | the workflows and the composite action; zizmor's online audits need `GH_TOKEN` |
 | `shell` | shellcheck on every `*.sh` file and Git hook |
@@ -109,13 +109,14 @@ The owner starts a review with a new comment on a pull request that begins with 
 This changes how settings are saved. Look hardest at two saves at the same moment.
 ```
 
-`.github/workflows/claude-code-review.yml` then has Claude review the pull request's newest commit by [`.github/claude-review.md`](../.github/claude-review.md), and posts the report as a GitHub review that names the commit, the minutes and the cost.
+`.github/workflows/claude-code-review.yml` then has Claude review the pull request's newest commit by [`.github/claude-review.md`](../.github/claude-review.md), and posts the report as a comment that names the commit, the minutes and the cost.
 
 - Nothing else starts one: not a push, a comment by someone else, an edited comment or a comment on an issue. A later push needs a new comment.
-- A `block` verdict requests changes, which stops the merge until a later review passes or the owner dismisses it. A `pass` dismisses the workflow's own earlier blocks, only while the reviewed commit is still the newest. `unsure`, or a review that didn't happen, leaves an earlier block in place.
-- It isn't a required check. A pull request nobody asked about merges without it.
+- Asking blocks the merge at once, with a review that requests changes. Only a `pass` for the pull request's latest commit opens it again. After `block`, `unsure` or a review that failed, it stays blocked until another review passes or the owner dismisses the block by hand.
+- A push after a `pass` isn't blocked until the owner asks again.
+- It isn't a required check. Without a review nothing is blocked, and no other check waits for one.
 - A review that fails, is cancelled or ends without a verdict posts an ordinary comment saying that Claude did not review the commit.
-- The job that runs the branch's code has a token that can only read. A second job, which runs none of that code, posts the review and can write only to pull requests.
+- The job that runs the branch's code has a token that can only read. The job that blocks the merge and the one that posts the report run none of that code, and can write only to pull requests.
 - The reviewer's commands run in a sandbox that writes only under `/tmp`, so it works in a copy of the checkout. Nothing of the branch runs outside it: the tools are set up before the checkout, and the steps after the review read only the reply.
 - The reviewer can't use Docker or Chrome, so the image and Proctor's specifications are checked by CI alone.
 - GitHub takes the workflow and the instructions from `main`, so a pull request can't loosen its own review, and a change to either can be tried only after it is merged.
