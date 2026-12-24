@@ -79,12 +79,14 @@ jobs:
           sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-user --unshare-pid --ro-bind / / true
           socat -V > "$RUNNER_TEMP/socat.txt"
-          case ":$PATH:$RUNNER_TEMP:" in
-            *:/tmp[:/]* | *:"$HOME/.npm"[:/]* | *:"$HOME/.cache"[:/]*)
-              echo "::error::A folder on PATH, or the runner's temporary folder, lies where the sandbox may write, so the branch's code could change the later steps."
-              exit 1
-              ;;
-          esac
+          while IFS= read -r folder; do
+            for writable in /tmp "$HOME/.npm" "$HOME/.cache"; do
+              if [[ "$(realpath -m "${folder:-.}")/" == "$(realpath -m "$writable")"/* ]]; then
+                echo "::error::$folder is on PATH, or holds the runner's own files, and lies in $writable, where the sandbox may write. The branch's code could change the later steps."
+                exit 1
+              fi
+            done
+          done < <(tr ':' '\n' <<< "$PATH:$RUNNER_TEMP")
       - name: Check out the commit, after every step that could run what it holds
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
