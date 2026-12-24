@@ -104,7 +104,7 @@ tests) sh scripts/check-no-tests.sh ;;
 files) sh scripts/check-files.sh ;;
 spelling) spelling ;;
 actionlint) in_container "$actionlint_image" -config-file /dev/null ;;
-zizmor) docker run --rm -e GH_TOKEN -v "$repo:/repo:ro" -w /repo "$zizmor_image" --config .github/zizmor.yml --strict-collection --no-progress --color never .github ;;
+zizmor) docker run --rm -e GH_TOKEN -v "$repo:/repo:ro" -w /repo "$zizmor_image" --config .github/zizmor.yml --collect all --strict-collection --no-progress --color never .github ;;
 shell)
 	list '*.sh' '.githooks/*'
 	on_listed_files "$shellcheck_image" --norc -s sh -S warning
