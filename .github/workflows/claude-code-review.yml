@@ -79,6 +79,12 @@ jobs:
           sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-user --unshare-pid --ro-bind / / true
           socat -V > "$RUNNER_TEMP/socat.txt"
+          case ":$PATH:$RUNNER_TEMP:" in
+            *:/tmp[:/]* | *:"$HOME/.npm"[:/]* | *:"$HOME/.cache"[:/]*)
+              echo "::error::A folder on PATH, or the runner's temporary folder, lies where the sandbox may write, so the branch's code could change the later steps."
+              exit 1
+              ;;
+          esac
       - name: Check out the commit, after every step that could run what it holds
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -121,6 +127,7 @@ jobs:
         env:
           EXECUTION: ${{ steps.claude.outputs.execution_file }}
         run: |
+          PATH=/usr/bin:/bin
           mkdir "$RUNNER_TEMP/review"
           report=$RUNNER_TEMP/review/report.md
           jq 'map(select(.type == "result")) | last' "$EXECUTION" > "$RUNNER_TEMP/result.json"
