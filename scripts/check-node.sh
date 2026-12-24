@@ -48,22 +48,6 @@ serve_and_ask() {
 	return "$answered"
 }
 
-code() {
-	node_modules/.bin/tsc -p tsconfig.json --noEmit &&
-		node_modules/.bin/tsc -p server/tsconfig.json &&
-		sh scripts/check-forms.sh &&
-		sh scripts/check-page.sh
-}
-
-build() {
-	rm -rf dist &&
-		node_modules/.bin/tsc -p tsconfig.json &&
-		mkdir -p dist/styles &&
-		cp index.html icon.svg dist/ &&
-		cp styles/*.css dist/styles/ &&
-		cp docs.md dist/docs.md
-}
-
 run() {
 	echo "check-node: $* on Node.js $version"
 	"$@" || failed="$failed, $*"
@@ -74,8 +58,8 @@ check_on() {
 	find_node "$version" || stop "Node.js $version isn't installed; add its folder to PATH, or install it with nvm" 3
 	failed=
 	run npm ci --ignore-scripts --no-audit --no-fund
-	[ -z "$failed" ] && run code
-	[ -z "$failed" ] && run build
+	[ -z "$failed" ] && run npm run check
+	[ -z "$failed" ] && run npm run build
 	[ -z "$failed" ] && run serve_and_ask
 	[ -z "$failed" ] || stop "failed on Node.js $version: ${failed#, }"
 	echo "check-node: passed on Node.js $(node --version)"
@@ -95,11 +79,9 @@ oldest)
 	read_versions
 	check_on "$oldest"
 	;;
-code) code ;;
-build) build ;;
 vulnerabilities) npm audit --package-lock-only ;;
 *)
-	echo 'usage: scripts/check-node.sh versions|shipped|oldest|code|build|vulnerabilities' >&2
+	echo 'usage: scripts/check-node.sh versions|shipped|oldest|vulnerabilities' >&2
 	exit 2
 	;;
 esac

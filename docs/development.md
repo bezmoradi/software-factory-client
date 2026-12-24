@@ -54,7 +54,7 @@ CI (`.github/workflows/ci.yml`) runs on pull requests, on `main` and every Monda
 |---|---|
 | `Static checks` | `scripts/lint.sh` with each name in the next table but `go`; a failed step doesn't hide the ones after it |
 | `Go` | `scripts/check-go.sh modules` (build, vet, `go mod tidy`, gofmt and `go fix`) and `scripts/lint.sh go`, for `scripts/nocomments` |
-| `Node` | `scripts/check-node.sh shipped`, then `oldest`: install, `check-node.sh code` (the type checks and the page's form, request and inline-code checks), `check-node.sh build`, and a start of the server that answers requests. The shipped version is the Dockerfile's, the oldest is the first one `engines` in `package.json` allows |
+| `Node` | `scripts/check-node.sh shipped`, then `oldest`: install, `npm run check`, `npm run build`, and a start of the server that answers requests. The shipped version is the Dockerfile's, the oldest is the first one `engines` in `package.json` allows |
 | `Architecture` | `scripts/check-arch.sh` |
 | `Build (ubuntu-24.04)` | `scripts/check-image.sh rehearse linux/amd64 <image>`, which builds the image as a release does, starts it and asks it for the page, then `scripts/check-proctor.sh run <image>`, Proctor's specifications in local mode against that image |
 | `Cross-builds` | `scripts/check-image.sh rehearse linux/arm64 <image>` |
@@ -77,7 +77,7 @@ CI (`.github/workflows/ci.yml`) runs on pull requests, on `main` and every Monda
 | `required-checks` | every job that runs on pull requests is required in `.github/rulesets/main.json`, and none can be skipped, left out by a filter or confused with another; every required check has a job. It reads the workflows with yq |
 | `go` | golangci-lint on `scripts/nocomments`, with `.golangci.yml` |
 
-Each tool reads only the configuration named here. Files that would change a check from elsewhere, such as a `.shellcheckrc` or a `.markdownlint.json` in a folder, have no effect. `npm run check` and `npm run build` are shortcuts to `scripts/check-node.sh code` and `scripts/check-node.sh build`; CI calls the scripts, so an entry changed in `package.json` can't empty a check.
+Each tool reads only the configuration named here. Files that would change a check from elsewhere, such as a `.shellcheckrc` or a `.markdownlint.json` in a folder, have no effect.
 
 Turn on the Git hook once in each clone. Before every commit it looks for comments in the files as they are staged, and stops the commit when it finds one:
 
@@ -158,7 +158,7 @@ Never weaken a specification to make a run pass: no removed or loosened assertio
 
 ## Build the image locally
 
-`docker build --target runtime -t software-factory-client:local .` builds the page's image: it runs `scripts/check-node.sh code` and `scripts/check-node.sh build`, then keeps only `dist/`, `server/` and Node.js (without npm), and runs as the `node` user. `compose.yaml` names the release's image by a placeholder digest, which a release fills in. `sh scripts/check-image.sh rehearse linux/amd64 software-factory-client:local` (or `linux/arm64`) builds it as a release does and starts it with the release's limits.
+`docker build --target runtime -t software-factory-client:local .` builds the page's image: it runs `npm run check` and `npm run build`, then keeps only `dist/`, `server/` and Node.js (without npm), and runs as the `node` user. `compose.yaml` names the release's image by a placeholder digest, which a release fills in. `sh scripts/check-image.sh rehearse linux/amd64 software-factory-client:local` (or `linux/arm64`) builds it as a release does and starts it with the release's limits.
 
 ## How it fits together
 
