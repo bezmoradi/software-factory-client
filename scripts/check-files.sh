@@ -16,6 +16,8 @@ while IFS= read -r f; do
 	grep -InE '^(<<<<<<< |>>>>>>> |=======$)' "$f" 2>/dev/null | sed "s|^|$f:|; s|$|: a merge conflict marker|"
 done <"$tmp/list" >"$tmp/problems"
 
+grep -E '(^|/)(\.npmrc|npm-shrinkwrap\.json)$' "$tmp/list" | sed 's|$|: npm reads it before the settings and the lockfile the checks rely on, so it could switch them off|' >>"$tmp/problems"
+
 tr '[:upper:]' '[:lower:]' <"$tmp/list" | sort | uniq -d | sed 's|$|: two paths differ only by case|' >>"$tmp/problems"
 
 grep -E '\.(ts|js|mjs|cjs)$' "$tmp/list" >"$tmp/code"
@@ -28,4 +30,4 @@ if [ -s "$tmp/problems" ]; then
 	cat "$tmp/problems"
 	exit 1
 fi
-echo "Files: none over 512 KiB, no CRLF, no conflict markers, no paths differing only by case, and no code naming a credential store or reading a model key."
+echo "Files: none over 512 KiB, no CRLF, no conflict markers, no paths differing only by case, no .npmrc or npm-shrinkwrap.json, and no code naming a credential store or reading a model key."
