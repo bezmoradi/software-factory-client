@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-[ $# = 2 ] && printf '%s\n' "$2" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' || {
-	echo 'usage: scripts/check-patch-release.sh OWNER/REPOSITORY vMAJOR.MINOR.PATCH, in a clone with the whole history and its tags' >&2
+[ $# = 2 ] && printf '%s\n' "$2" | grep -Eqx 'v(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}' || {
+	echo 'usage: scripts/check-patch-release.sh OWNER/REPOSITORY vMAJOR.MINOR.PATCH, with no leading zero in a number, in a clone with the whole history and its tags' >&2
 	exit 2
 }
 repository=$1
