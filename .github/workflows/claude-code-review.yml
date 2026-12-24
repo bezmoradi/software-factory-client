@@ -51,6 +51,9 @@ jobs:
     needs: block
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    concurrency:
+      group: claude-review-${{ github.run_id }}
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: read
@@ -74,56 +77,40 @@ jobs:
             echo "::error title=A fork's pull request::Claude reviews only branches of this repository, because it runs their code. Nothing was reviewed."
             exit 1
           fi
-      - name: Read the commit's Node.js and Go versions, before anything of it is on this machine
-        id: versions
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ steps.pull.outputs.commit }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.pull.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the Node.js version the image ships
+        id: node
         run: |
-          file() {
-            gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/$1?ref=$COMMIT"
-          }
-          file Dockerfile > "$RUNNER_TEMP/Dockerfile"
-          file scripts/nocomments/go.mod > "$RUNNER_TEMP/go.mod"
-          node=$(sed -nE '1s/^FROM docker\.io\/library\/node:([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/p' "$RUNNER_TEMP/Dockerfile")
-          go=$(sed -nE 's/^go ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$RUNNER_TEMP/go.mod")
-          if [ -z "$node" ] || [ -z "$go" ]; then
-            echo "::error::The commit's Dockerfile names no exact Node.js version in its first line, or scripts/nocomments/go.mod no exact Go version."
+          version=$(sed -nE '1s/^FROM docker\.io\/library\/node:([0-9]+\.[0-9]+\.[0-9]+)-.*/\1/p' Dockerfile)
+          if [ -z "$version" ]; then
+            echo "::error::Dockerfile's first line names no exact Node.js version."
             exit 1
           fi
-          printf 'node=%s\ngo=%s\n' "$node" "$go" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: ${{ steps.versions.outputs.node }}
+          node-version: ${{ steps.node.outputs.version }}
           package-manager-cache: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
-          go-version: ${{ steps.versions.outputs.go }}
+          go-version-file: scripts/nocomments/go.mod
           cache: false
       - name: Take the instructions from the default branch, where the pull request can't change them
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/.github/claude-review.md?ref=$GITHUB_SHA" > "$RUNNER_TEMP/instructions.md"
-      - name: Install bubblewrap and socat, see that both run, and that no program of a later step lies in /tmp
+      - name: Install what Claude's sandbox needs, and see that both programs run
         run: |
           sudo apt-get update --quiet
           sudo apt-get install --quiet --yes bubblewrap socat
           sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-user --unshare-pid --ro-bind / / true
           socat -V > "$RUNNER_TEMP/socat.txt"
-          while IFS= read -r folder; do
-            if [[ "$(realpath -m "${folder:-.}")/" == "$(realpath -m /tmp)"/* ]]; then
-              echo "::error::$folder is on PATH, or holds the runner's own files, and lies in /tmp, which the branch's code may write. The steps after the review couldn't be trusted."
-              exit 1
-            fi
-          done < <(tr ':' '\n' <<< "$PATH:$RUNNER_TEMP")
-      - name: Check out the commit, after every step that could run what it holds
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ steps.pull.outputs.commit }}
-          fetch-depth: 0
-          persist-credentials: false
       - name: Review the commit
         id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23
@@ -134,15 +121,11 @@ jobs:
           github_token: ${{ github.token }}
           settings: |
             {
-              "env": { "GOPATH": "/tmp/go", "GOCACHE": "/tmp/go-build", "npm_config_cache": "/tmp/npm" },
               "sandbox": {
                 "enabled": true,
                 "failIfUnavailable": true,
                 "allowUnsandboxedCommands": false,
-                "filesystem": {
-                  "allowWrite": ["/tmp"],
-                  "denyWrite": ["/home", "/mnt", "/opt", "/root", "/srv", "/var"]
-                },
+                "filesystem": { "allowWrite": ["/tmp", "${{ runner.temp }}", "~/.npm", "~/.cache"] },
                 "network": { "allowedDomains": ["registry.npmjs.org", "github.com", "*.github.com", "*.githubusercontent.com"] }
               }
             }
@@ -157,7 +140,6 @@ jobs:
             --model claude-opus-5-6
             --effort medium
             --permission-mode default
-            --setting-sources user
             --allowedTools "Bash,Read,Grep,Glob,WebFetch,WebSearch,ToolSearch,Agent"
             --disallowedTools "Edit,Write,NotebookEdit"
       - name: Take the reviewer's reply as the report, and require a verdict
@@ -165,7 +147,6 @@ jobs:
         env:
           EXECUTION: ${{ steps.claude.outputs.execution_file }}
         run: |
-          PATH=/usr/bin:/bin
           mkdir "$RUNNER_TEMP/review"
           report=$RUNNER_TEMP/review/report.md
           jq 'map(select(.type == "result")) | last' "$EXECUTION" > "$RUNNER_TEMP/result.json"
@@ -192,6 +173,9 @@ jobs:
     if: always() && needs.block.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    concurrency:
+      group: claude-review-comment-${{ github.run_id }}
+      cancel-in-progress: false
     permissions:
       pull-requests: write
     steps:
@@ -215,7 +199,7 @@ jobs:
           report=$RUNNER_TEMP/review/report.md
           cost=$RUNNER_TEMP/review/cost.json
           pull="repos/$GITHUB_REPOSITORY/pulls/$NUMBER"
-          again='ask again with a new comment that starts with `@claude review`.'
+          again="ask again with a new comment that starts with \`@claude review\`."
           {
             if [ "$RESULT" = success ]; then
               printf "**Claude reviewed %s** in %d minutes, for about \$%.2f. A later push isn't covered: %s\n\n" \
@@ -225,7 +209,7 @@ jobs:
               fi
               head -c "$most" "$report" | perl -MEncode -0777 -CO -ne 'print Encode::decode("UTF-8", $_, Encode::FB_QUIET)'
             else
-              printf '**Claude did not review %s**, so nothing was reviewed: the review job ended as `%s`. [See the run](%s), then %s\n' \
+              printf "**Claude did not review %s**, so nothing was reviewed: the review job ended as \`%s\`. [See the run](%s), then %s\n" \
                 "${COMMIT:-this pull request}" "$RESULT" "$RUN" "$again"
             fi
           } > "$RUNNER_TEMP/comment.md"

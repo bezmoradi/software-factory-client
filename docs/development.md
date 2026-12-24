@@ -117,9 +117,9 @@ This changes how settings are saved. Look hardest at two saves at the same momen
 - It isn't a required check. Without a review nothing is blocked, and no other check waits for one.
 - A review that fails, is cancelled or ends without a verdict posts an ordinary comment saying that Claude did not review the commit.
 - The job that runs the branch's code has a token that can only read. The job that blocks the merge and the one that posts the report run none of that code, and can write only to pull requests.
-- The reviewer's commands run in a sandbox that writes only under `/tmp`, so it works in a copy of the checkout. Nothing of the branch runs outside it: the tools are set up before the checkout, and the steps after the review read only the reply.
+- The reviewer's commands run in a sandbox that limits the folders they can write and the sites they can reach. The reviewer works in a copy of the checkout under `/tmp`.
 - The reviewer can't use Docker or Chrome, so the image and Proctor's specifications are checked by CI alone.
-- GitHub takes the workflow and the instructions from `main`, so a pull request can't loosen its own review, and a change to either can be tried only after it is merged.
+- GitHub takes the workflow and the instructions from `main`, so a pull request can't change either for its own review, and a change can be tried only after it is merged.
 
 ## Proctor
 
