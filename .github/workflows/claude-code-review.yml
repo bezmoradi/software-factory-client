@@ -72,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/.github/claude-review.md?ref=$GITHUB_SHA" > "$RUNNER_TEMP/instructions.md"
-      - name: Install what Claude's sandbox needs, and see that both programs run
+      - name: Install bubblewrap and socat, see that both run, and that no program of a later step lies in /tmp
         run: |
           sudo apt-get update --quiet
           sudo apt-get install --quiet --yes bubblewrap socat
@@ -80,12 +80,10 @@ jobs:
           bwrap --unshare-user --unshare-pid --ro-bind / / true
           socat -V > "$RUNNER_TEMP/socat.txt"
           while IFS= read -r folder; do
-            for writable in /tmp "$HOME/.npm" "$HOME/.cache"; do
-              if [[ "$(realpath -m "${folder:-.}")/" == "$(realpath -m "$writable")"/* ]]; then
-                echo "::error::$folder is on PATH, or holds the runner's own files, and lies in $writable, where the sandbox may write. The branch's code could change the later steps."
-                exit 1
-              fi
-            done
+            if [[ "$(realpath -m "${folder:-.}")/" == "$(realpath -m /tmp)"/* ]]; then
+              echo "::error::$folder is on PATH, or holds the runner's own files, and lies in /tmp, which the branch's code may write. The steps after the review couldn't be trusted."
+              exit 1
+            fi
           done < <(tr ':' '\n' <<< "$PATH:$RUNNER_TEMP")
       - name: Check out the commit, after every step that could run what it holds
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -103,11 +101,15 @@ jobs:
           github_token: ${{ github.token }}
           settings: |
             {
+              "env": { "GOPATH": "/tmp/go", "GOCACHE": "/tmp/go-build", "npm_config_cache": "/tmp/npm" },
               "sandbox": {
                 "enabled": true,
                 "failIfUnavailable": true,
                 "allowUnsandboxedCommands": false,
-                "filesystem": { "allowWrite": ["/tmp", "~/.npm", "~/.cache"] },
+                "filesystem": {
+                  "allowWrite": ["/tmp"],
+                  "denyWrite": ["/home", "/mnt", "/opt", "/root", "/srv", "/var"]
+                },
                 "network": { "allowedDomains": ["registry.npmjs.org", "github.com", "*.github.com", "*.githubusercontent.com"] }
               }
             }
