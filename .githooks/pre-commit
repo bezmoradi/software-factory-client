@@ -1,0 +1,9 @@
+#!/bin/sh
+top=$(git rev-parse --show-toplevel) || exit 1
+staged=$(mktemp -d "${TMPDIR:-/tmp}/staged.XXXXXX") || exit 1
+trap 'rm -rf "$staged"' EXIT
+trap 'exit 1' HUP INT TERM
+cd "$top" || exit 1
+git checkout-index --all --prefix="$staged/files/" || exit 1
+git -c core.quotePath=false ls-files -z --cached >"$staged/list" || exit 1
+cd scripts/nocomments && go run -buildvcs=false . -root "$staged/files" <"$staged/list"

@@ -13,7 +13,7 @@ concurrency:
 
 defaults:
   run:
-    shell: bash --noprofile --norc -euo pipefail {0}
+    shell: bash
 
 env:
   PROCTOR_SERIES: "0.25"
@@ -22,7 +22,7 @@ env:
 
 jobs:
   approval:
-    name: Proctor approval
+    name: approval
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -48,6 +48,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PROCTOR_BIN: ${{ steps.proctor.outputs.bin }}
         run: |
+          set -u
           "$PROCTOR_BIN/proctor" ci approval --config proctor/proctor.yaml --label review-override --owner "$OWNER" > "$RUNNER_TEMP/approval.json"
           jq . "$RUNNER_TEMP/approval.json"
           changes=$(jq -e '.protected_changes | numbers' "$RUNNER_TEMP/approval.json")
@@ -59,7 +60,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   build:
-    name: Proctor build
+    name: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -73,6 +74,7 @@ jobs:
       - name: Build the page's image from the tested commit
         id: image
         run: |
+          set -u
           docker build --target runtime -t "$APP_IMAGE" .
           docker save "$APP_IMAGE" -o "$RUNNER_TEMP/image.tar"
           digest=$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")
@@ -86,7 +88,7 @@ jobs:
           if-no-files-found: error
 
   verify:
-    name: Proctor run
+    name: verify
     needs: [approval, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -113,6 +115,7 @@ jobs:
         env:
           BUILT: ${{ needs.build.outputs.digest }}
         run: |
+          set -u
           docker load -i "$RUNNER_TEMP/subject/image.tar"
           rm -f "$RUNNER_TEMP/subject/image.tar"
           test "$(docker image inspect --format '{{.Id}}' "$APP_IMAGE")" = "$BUILT"
@@ -124,6 +127,7 @@ jobs:
           APPROVED_HEAD: ${{ needs.approval.outputs.approved_head }}
           APP_BUILT_DIGEST: ${{ needs.build.outputs.digest }}
         run: |
+          set -u
           set --
           if [ -n "$APPROVED_HEAD" ]; then
             set -- --approved-head "$APPROVED_HEAD"
@@ -141,7 +145,7 @@ jobs:
           if-no-files-found: error
 
   verdict:
-    name: Proctor verdict
+    name: verdict
     needs: [approval, build, verify]
     if: always()
     runs-on: ubuntu-24.04
@@ -166,6 +170,7 @@ jobs:
           VERSION: ${{ steps.proctor.outputs.version }}
           CHANGES: ${{ needs.approval.outputs.changes }}
         run: |
+          set -u
           set --
           if [ -n "$CHANGES" ]; then
             set -- --protected-changes "$CHANGES"
