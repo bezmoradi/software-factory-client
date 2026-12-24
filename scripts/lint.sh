@@ -83,14 +83,27 @@ secrets() {
 		exit 1
 	}
 	install_tool gitleaks "https://github.com/gitleaks/gitleaks/releases/download/v$gitleaks_version/gitleaks_${gitleaks_version}_$build.tar.gz" "$sum"
-	"$work/gitleaks/gitleaks" git --config .gitleaks.toml --log-opts="--full-history --text --diff-filter=tuxdb HEAD" --ignore-gitleaks-allow --gitleaks-ignore-path "$work/no-ignore-file" --redact --no-banner --verbose "$(git rev-parse --absolute-git-dir)"
+	git_dir=$(git rev-parse --absolute-git-dir) || exit 1
+	history='--full-history --text -m --diff-filter=d HEAD'
+	git log -p $history >/dev/null || {
+		echo "lint: git can't read the history, so gitleaks would scan nothing"
+		exit 1
+	}
+	"$work/gitleaks/gitleaks" git --config .gitleaks.toml --log-opts="$history" --ignore-gitleaks-allow --gitleaks-ignore-path "$work/no-ignore-file" --redact --no-banner --no-color --verbose "$git_dir" >"$work/scan" 2>&1
+	code=$?
+	cat "$work/scan"
+	[ "$code" = 0 ] || exit "$code"
+	grep -Eq '(^|[^0-9])[1-9][0-9]* commits scanned' "$work/scan" || {
+		echo "lint: gitleaks scanned no commits"
+		exit 1
+	}
 }
 
 case ${1:-} in
 tests) sh scripts/check-no-tests.sh ;;
 files) sh scripts/check-files.sh ;;
 spelling) spelling ;;
-actionlint) in_container "$actionlint_image" ;;
+actionlint) in_container "$actionlint_image" -config-file /dev/null ;;
 zizmor) docker run --rm -e GH_TOKEN -v "$repo:/repo:ro" -w /repo "$zizmor_image" --config .github/zizmor.yml --strict-collection --no-progress --color never .github ;;
 shell)
 	list '*.sh' '.githooks/*'

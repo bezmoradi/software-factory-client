@@ -2,11 +2,24 @@
 cd "$(dirname -- "$0")/nocomments" || exit 2
 govulncheck_version=v1.9.0
 failed=
-export GOWORK=off
+export GOWORK=off GOFLAGS=-mod=readonly
 
 run() {
 	echo "check-go: $*"
 	"$@" || failed="$failed, $*"
+}
+
+unchecked() {
+	root=$(git rev-parse --show-toplevel) || return 1
+	checked=$(go list -f '{{range .GoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}' ./...) || return 1
+	tracked=$(git -C "$root" -c core.quotePath=false ls-files --cached --others --exclude-standard -- '*.go') || return 1
+	missed=$(printf '%s\n' "$tracked" | while IFS= read -r file; do
+		printf '%s\n' "$checked" | grep -Fxq "$root/$file" || printf '%s\n' "$file"
+	done)
+	[ -z "$missed" ] && return 0
+	printf '%s\n' "$missed"
+	echo "check-go: Go leaves these files out of ./..., so nothing checks them. Move them into a package of scripts/nocomments, or delete them"
+	return 1
 }
 
 unformatted() {
@@ -27,6 +40,7 @@ outdated() {
 
 case ${1:-} in
 modules)
+	run unchecked
 	run go build -o /dev/null ./...
 	run go vet ./...
 	run go mod tidy -diff
