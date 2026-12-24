@@ -147,7 +147,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/image-builder
+      - name: Set up QEMU and Buildx
+        run: sh scripts/check-image.sh setup >> "$GITHUB_ENV"
       - name: Build the image for linux/amd64 as a release does, start it and ask it
         run: sh scripts/check-image.sh rehearse linux/amd64 software-factory-client:amd64
       - name: Read Proctor's series
@@ -173,7 +174,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/image-builder
+      - name: Set up QEMU and Buildx
+        run: sh scripts/check-image.sh setup >> "$GITHUB_ENV"
       - name: Build the image for linux/arm64 as a release does, start it and ask it
         run: sh scripts/check-image.sh rehearse linux/arm64 software-factory-client:arm64
 

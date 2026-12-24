@@ -93,7 +93,8 @@ jobs:
           echo "$COMPOSE_SHA256  $RUNNER_TEMP/docker-compose" | sha256sum --check --strict
           mkdir -p "$HOME/.docker/cli-plugins"
           install -m 0755 "$RUNNER_TEMP/docker-compose" "$HOME/.docker/cli-plugins/docker-compose"
-      - uses: ./.github/actions/image-builder
+      - name: Set up QEMU and Buildx
+        run: sh scripts/check-image.sh setup >> "$GITHUB_ENV"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: ${{ env.COSIGN_VERSION }}

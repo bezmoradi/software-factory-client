@@ -68,7 +68,7 @@ CI (`.github/workflows/ci.yml`) runs on pull requests, on `main` and every Monda
 | `tests` | no test files, test folders, `node:test` imports or test frameworks |
 | `files` | no file over 512 KiB, CRLF, conflict marker, case clash, unusual character in a path, `.npmrc` or `npm-shrinkwrap.json`, and no code that names a credential store or a model key |
 | `spelling` | typos, with `.typos.toml` |
-| `actionlint`, `zizmor` | the workflows and the composite action; zizmor's online audits need `GH_TOKEN` |
+| `actionlint`, `zizmor` | the workflows; zizmor's online audits need `GH_TOKEN` |
 | `shell` | shellcheck on every `*.sh` file and Git hook |
 | `markdown` | markdownlint, with `.markdownlint-cli2.jsonc` |
 | `links` | lychee, offline: links to files and headings resolve |
@@ -160,6 +160,8 @@ Never weaken a specification to make a run pass: no removed or loosened assertio
 
 `docker build --target runtime -t software-factory-client:local .` builds the page's image: it runs `npm run check` and `npm run build`, then keeps only `dist/`, `server/` and Node.js (without npm), and runs as the `node` user. `compose.yaml` names the release's image by a placeholder digest, which a release fills in. `sh scripts/check-image.sh rehearse linux/amd64 software-factory-client:local` (or `linux/arm64`) builds it as a release does and starts it with the release's limits.
 
+A machine runs images only for its own processor. To build and start the other platform's too, run `sh scripts/check-image.sh setup` once, as CI and the release do: it registers QEMU, which needs a privileged container, and creates the pinned builder. It prints the `BUILDX_BUILDER` line that makes Docker use that builder. `docker buildx rm software-factory-client` removes the builder, and a restart of the machine removes QEMU.
+
 ## How it fits together
 
 - `server/start.ts` starts the engine: the release `engine.json` pins, whose `install.sh` it checks by SHA-256 before running it; or `make up` in `SF_ENGINE_DIR`; or none, with `SF_ENGINE_URL`, as in the container. It passes `SF_CLIENT_ORIGIN`, the page's address, which the engine accepts besides its own.
@@ -181,7 +183,7 @@ Dependabot moves the actions, the npm packages and the Dockerfile's image. It ca
 - the linters in `scripts/lint.sh`, and govulncheck in `scripts/check-go.sh`
 - Go in `scripts/nocomments/go.mod`
 - Compose, cosign and Syft in `.github/workflows/release.yml`
-- the QEMU and BuildKit images in `.github/actions/image-builder/action.yml`
+- the QEMU and BuildKit images in `scripts/check-image.sh`
 - the fake engine's Node.js image in `proctor/env/tools.sh`
 
 What the owner sets on GitHub, once:
