@@ -61,6 +61,6 @@ jobs:
           elif [ -z "$given" ] && [ "$AUTHOR" = 'dependabot[bot]' ]; then
             echo "Dependabot's pull requests count as not-breaking unless they are labelled breaking."
           else
-            echo "::error title=Breaking or not::Give this pull request exactly one of two labels: breaking, if a person who installed the page must do something after updating for the page or its settings to keep working, or not-breaking. Labelling it runs this check again."
+            echo "::error title=Breaking or not::Give this pull request exactly one of two labels: breaking, if a person who installed the page must do something after updating for the page or its settings to keep working, or not-breaking. Labelling it runs this check again. A patch release refuses a pull request labelled breaking, or neither."
             exit 1
           fi

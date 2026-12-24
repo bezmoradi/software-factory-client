@@ -15,6 +15,24 @@ defaults:
     shell: bash
 
 jobs:
+  patch:
+    name: Patch release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: A patch release holds no breaking change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: sh scripts/check-patch-release.sh "$GITHUB_REPOSITORY" "$TAG"
+
   ci:
     name: CI passed
     runs-on: ubuntu-24.04
@@ -33,7 +51,7 @@ jobs:
 
   release:
     name: Release
-    needs: ci
+    needs: [patch, ci]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: release
