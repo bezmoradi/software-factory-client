@@ -13,18 +13,21 @@ series=${tag%.*}
 	exit 0
 }
 
+first=$series.0
+git rev-parse --quiet --verify "refs/tags/$first^{commit}" >/dev/null || {
+	echo "::error title=No first release::$tag is a patch release, but there is no tag $first to compare it with. A series starts with $first."
+	exit 1
+}
+git merge-base --is-ancestor "refs/tags/$first^{commit}" "refs/tags/$tag^{commit}" || {
+	echo "::error title=Not after the first release::$tag doesn't follow $first, so what changed between them is unknown. Tag a commit on main that comes after $first."
+	exit 1
+}
+
 work=$(mktemp -d "${TMPDIR:-/tmp}/check-patch-release.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 
-git tag --list "$series.*" --merged "$tag" --sort=-version:refname >"$work/tags"
-previous=$(awk -v tag="$tag" '$0 != tag && /^v[0-9]+\.[0-9]+\.[0-9]+$/ { print; exit }' "$work/tags")
-[ -n "$previous" ] || {
-	echo "::error title=No earlier release::$tag is a patch release, but the history before it holds no release of the series $series. A series starts with $series.0."
-	exit 1
-}
-
-git rev-list --first-parent "$previous..$tag" >"$work/commits"
+git rev-list --first-parent "refs/tags/$first..refs/tags/$tag" >"$work/commits"
 : >"$work/refused"
 while read -r commit; do
 	gh api --paginate "repos/$repository/commits/$commit/pulls" >"$work/pulls"
@@ -44,9 +47,9 @@ while read -r commit; do
 done <"$work/commits"
 
 [ -s "$work/refused" ] || {
-	echo "$tag holds no breaking change since $previous."
+	echo "$tag holds no breaking change since $first."
 	exit 0
 }
 sed 's/^/::error title=Not a patch release::/' "$work/refused"
-echo "$tag is a patch release, so every pull request in it since $previous must count as not-breaking. Correct a wrong or missing label and re-run this job, or delete the tag and start a new series."
+echo "$tag is a patch release, so every pull request in it since $first must count as not-breaking. Correct a wrong or missing label and re-run this job, or delete the tag and start a new series."
 exit 1
