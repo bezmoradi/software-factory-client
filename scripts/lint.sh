@@ -119,7 +119,7 @@ markdown)
 links)
 	list '*.md'
 	xargs -0 printf '/repo/%s\0' <"$work/list" >"$work/pages"
-	xargs -0 docker run --rm --network none -v "$repo:/repo:ro" -w / "$lychee_image" --offline --include-fragments --no-progress <"$work/pages"
+	xargs -0 docker run --rm --network none -v "$repo:/repo:ro" -w / "$lychee_image" --config /dev/null --offline --include-fragments --no-progress <"$work/pages"
 	;;
 secrets) secrets ;;
 comments)

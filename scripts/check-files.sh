@@ -5,7 +5,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/check-files.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
 sh scripts/files.sh >"$tmp/z" || exit 1
-tr '\0' '\n' <"$tmp/z" >"$tmp/list"
+tr '\n\0' '?\n' <"$tmp/z" >"$tmp/list"
 
 while IFS= read -r f; do
 	[ -f "$f" ] || continue
@@ -15,6 +15,8 @@ while IFS= read -r f; do
 	grep -Il "$(printf '\r')" "$f" >/dev/null 2>&1 && printf '%s: CRLF line endings\n' "$f"
 	grep -InE '^(<<<<<<< |>>>>>>> |=======$)' "$f" 2>/dev/null | sed "s|^|$f:|; s|$|: a merge conflict marker|"
 done <"$tmp/list" >"$tmp/problems"
+
+LC_ALL=C grep -E '^-|[^A-Za-z0-9._/-]' "$tmp/list" | sed 's|$|: a path may hold only letters, digits, dots, hyphens, underscores and slashes, and may not start with a hyphen, because a tool can read such a name as an option|' >>"$tmp/problems"
 
 grep -E '(^|/)(\.npmrc|npm-shrinkwrap\.json)$' "$tmp/list" | sed 's|$|: npm reads it before the settings and the lockfile the checks rely on, so it could switch them off|' >>"$tmp/problems"
 
@@ -30,4 +32,4 @@ if [ -s "$tmp/problems" ]; then
 	cat "$tmp/problems"
 	exit 1
 fi
-echo "Files: none over 512 KiB, no CRLF, no conflict markers, no paths differing only by case, no .npmrc or npm-shrinkwrap.json, and no code naming a credential store or reading a model key."
+echo "Files: none over 512 KiB, no CRLF, no conflict markers, no paths differing only by case or holding unusual characters, no .npmrc or npm-shrinkwrap.json, and no code naming a credential store or reading a model key."
