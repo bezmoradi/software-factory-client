@@ -131,9 +131,14 @@ required-checks)
 	on_listed_files "$yq_image" --output-format json --indent 0 '{"file": filename, "workflow": .}' >"$work/workflows" || exit 2
 	sh scripts/check-required.sh "$work/workflows"
 	;;
+specifications)
+	list 'proctor/specs/*.yaml'
+	on_listed_files "$yq_image" --output-format json --indent 0 '{"file": filename, "specification": .}' >"$work/specifications" || exit 2
+	sh scripts/check-specifications.sh "$work/specifications"
+	;;
 go) docker run --rm --network none -e GOWORK=off -v "$repo:/repo:ro" -w /repo/scripts/nocomments "$golangci_image" golangci-lint run --config /repo/.golangci.yml ./... ;;
 *)
-	echo 'usage: scripts/lint.sh tests|files|spelling|actionlint|zizmor|shell|markdown|links|secrets|comments|required-checks|go' >&2
+	echo 'usage: scripts/lint.sh tests|files|spelling|actionlint|zizmor|shell|markdown|links|secrets|comments|required-checks|specifications|go' >&2
 	exit 2
 	;;
 esac

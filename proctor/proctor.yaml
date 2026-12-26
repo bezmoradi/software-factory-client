@@ -2,7 +2,7 @@ project: software-factory-client
 manifest: manifest.yaml
 protected_owners: ["@bezmoradi"]
 requires:
-  proctor: "0.25"
+  proctor: "0.28"
 drivers:
   http:
     official: http
