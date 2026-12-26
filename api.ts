@@ -25,7 +25,7 @@ function keep(value: string): void {
   } catch {}
 }
 
-async function dropWorkers() {
+export async function dropWorkers(): Promise<void> {
   const registrations = await navigator.serviceWorker?.getRegistrations().catch(() => []) ?? []
   await Promise.all(registrations.map(r => r.unregister().catch(() => false)))
 }
@@ -36,11 +36,6 @@ export function signedIn(): boolean {
 
 export function forget(): void {
   keep('')
-}
-
-export async function exchange(): Promise<void> {
-  await dropWorkers()
-  if (!token) await trade()
 }
 
 interface Refusal {
