@@ -49,9 +49,21 @@ scenarios:
         with: { method: POST, path: /api/probe, headers: { Origin: "https://evil.example", X-Probe: "foreign-${run.id}" }, body: { probe: "${run.id}" } }
         expect:
           equal: { $.status: 403, $.body.error: origin, $.body.message: "The page's server takes requests only from its own page. Open the page at its own address." }
+      - id: later-call
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/probe, headers: { Origin: "http://127.0.0.1:2771${instance.index}", X-Probe: "marker-${run.id}" }, body: { probe: "${run.id}" } }
+        expect:
+          equal: { $.status: 401, $.body.error: token }
+      - id: engine-caught-up
+        do: engine.received
+        with: { text_contains: "marker-${run.id}" }
+        eventually: { within: 10s, every: 250ms }
+        expect: { equal: { $.count: 1 } }
       - id: not-forwarded
         do: engine.received
         with: { text_contains: "foreign-${run.id}" }
+        consistently: { for: 1s, every: 250ms }
         expect: { equal: { $.count: 0 } }
 
   - id: SRV-005
@@ -123,6 +135,7 @@ scenarios:
         do: http.request
         identity: anonymous
         with: { method: GET, path: / }
+        consistently: { for: 1s, every: 250ms }
         expect:
           equal: { $.status: 200 }
           contains: { $.body_text: "<title>Software Factory</title>" }
@@ -187,9 +200,21 @@ scenarios:
           equal:
             $.status: 200
             $.body.answers: [{ status: 400, body: { error: host, message: "The request must name its host once. Send one Host header." } }]
+      - id: later-call
+        do: http.request
+        identity: anonymous
+        with: { method: POST, path: /api/probe, headers: { Origin: "http://127.0.0.1:2771${instance.index}", X-Probe: "marker-${run.id}" }, body: { probe: "${run.id}" } }
+        expect:
+          equal: { $.status: 401, $.body.error: token }
+      - id: engine-caught-up
+        do: engine.received
+        with: { text_contains: "marker-${run.id}" }
+        eventually: { within: 10s, every: 250ms }
+        expect: { equal: { $.count: 1 } }
       - id: not-forwarded
         do: engine.received
         with: { text_contains: "hosts-${run.id}" }
+        consistently: { for: 1s, every: 250ms }
         expect: { equal: { $.count: 0 } }
 
   - id: SRV-011
@@ -205,6 +230,7 @@ scenarios:
         do: http.request
         identity: anonymous
         with: { method: GET, path: / }
+        consistently: { for: 1s, every: 250ms }
         expect:
           equal: { $.status: 200 }
           contains: { $.body_text: "<title>Software Factory</title>" }
@@ -244,6 +270,7 @@ tables:
       - id: forwarded
         do: engine.received
         with: { text_contains: "${row.method}-${run.id}" }
+        consistently: { for: 1s, every: 250ms }
         expect:
           equal:
             $.count: 1

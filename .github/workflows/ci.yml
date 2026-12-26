@@ -69,6 +69,9 @@ jobs:
       - name: Required checks
         if: ${{ !cancelled() }}
         run: sh scripts/lint.sh required-checks
+      - name: Specifications
+        if: ${{ !cancelled() }}
+        run: sh scripts/lint.sh specifications
 
   go:
     name: Go

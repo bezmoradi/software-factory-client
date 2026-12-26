@@ -26,18 +26,32 @@ scenarios:
           count:
             $.entries: { where: { to: POST /api/session }, is: 1 }
           any:
-            $.entries: { to: POST /api/update, meta.bearer: issued }
+            $.entries:
+              - { to: POST /api/update, meta.bearer: issued }
+              - { to: POST /api/projects, meta.bearer: issued }
+              - { to: POST /api/backup, meta.bearer: issued }
+              - { to: POST /api/claude-login, meta.bearer: issued }
+              - { to: POST /api/commit-identity, meta.bearer: issued }
+              - { to: POST /api/limits, meta.bearer: issued }
       - id: welcome
         do: web.page
         on: page
-        with: { selectors: { title: "#home-title", gone: "#gone" } }
+        with: { selectors: { title: "#home-title", gone: "#gone", disconnected: "#state" } }
+        consistently: { for: 3s, every: 250ms }
         expect:
           equal:
             $.selectors.title.text: Software Factory
             $.selectors.title.visible: true
             $.selectors.gone.visible: false
+            $.selectors.disconnected.visible: false
             $.console_errors: []
             $.failed_requests: []
+      - id: one-key
+        do: engine.received
+        with: { after: "${mark}" }
+        expect:
+          count:
+            $.entries: { where: { to: POST /api/session }, is: 1 }
 
   - id: PAGE-002
     name: an engine that refuses the page's address shows the client's words, not a blank page
@@ -65,6 +79,7 @@ scenarios:
       - id: asked
         do: enginer.received
         with: { after: "${mark}" }
+        consistently: { for: 2s, every: 250ms }
         expect:
           any:
             $.entries: { to: POST /api/session, meta.status: 403 }
@@ -100,6 +115,12 @@ scenarios:
         as: page
         with: { path: / }
         expect: { equal: { $.status: 200, $.title: Software Factory } }
+      - id: ready
+        do: web.page
+        on: page
+        with: { selectors: { disconnected: "#state" } }
+        eventually: { within: 10s, every: 250ms }
+        expect: { present: [$.selectors.disconnected.attributes.hidden] }
       - id: docs
         do: web.click
         on: page
@@ -151,6 +172,12 @@ scenarios:
           equal:
             "$.selectors.root.attributes['data-theme']": dracula
             "$.selectors.picked.attributes.value": dracula
+      - id: ready
+        do: web.page
+        on: page
+        with: { selectors: { disconnected: "#state" } }
+        eventually: { within: 10s, every: 250ms }
+        expect: { present: [$.selectors.disconnected.attributes.hidden] }
       - id: settings
         do: web.click
         on: page

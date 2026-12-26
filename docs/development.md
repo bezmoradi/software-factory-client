@@ -75,6 +75,7 @@ CI (`.github/workflows/ci.yml`) runs on pull requests, on `main` and every Monda
 | `secrets` | gitleaks over the whole history |
 | `comments` | no comments or suppressions, and no file type the check can't read |
 | `required-checks` | every job that runs on pull requests is required in `.github/rulesets/main.json`, and none can be skipped, left out by a filter or confused with another; every required check has a job. It reads the workflows with yq |
+| `specifications` | no step of a Proctor specification acts on a page that may not be connected yet, and none looks only once for something that must not happen ([why](#a-pass-on-a-fast-machine)); it reads them with yq |
 | `go` | golangci-lint on `scripts/nocomments`, with `.golangci.yml` |
 
 Each tool reads only the configuration named here. Files that would change a check from elsewhere, such as a `.shellcheckrc` or a `.markdownlint.json` in a folder, have no effect.
@@ -123,7 +124,7 @@ This changes how settings are saved. Look hardest at two saves at the same momen
 
 ## Proctor
 
-[Proctor](https://github.com/bezmoradi/proctor) runs the YAML specifications under `proctor/` against the running page's server and the page in headless Chrome, and refuses a pass when a specification was weakened. They are the one exception to "no automated tests" in [`CLAUDE.md`](../CLAUDE.md). Install Proctor's 0.25 series (`proctor version`) and Google Chrome or Chromium, then from the repository root:
+[Proctor](https://github.com/bezmoradi/proctor) runs the YAML specifications under `proctor/` against the running page's server and the page in headless Chrome, and refuses a pass when a specification was weakened. They are the one exception to "no automated tests" in [`CLAUDE.md`](../CLAUDE.md). Install Proctor's 0.28 series (`proctor version`) and Google Chrome or Chromium, then from the repository root:
 
 ```sh
 proctor validate            # every integrity check, without starting anything
@@ -134,18 +135,55 @@ proctor env down
 proctor diff --base origin/main --working-tree --brief   # before a pull request that touches proctor/
 ```
 
-`proctor/env/prepare.sh` runs `npm ci` when `node_modules` is missing and `npm run build`; `up.sh` starts, for each instance, three copies of the page's server from the working tree with `node server/start.ts`, two fake engines and a request sender, and writes the binding; `down.sh` stops them. `--instances 3` runs on three instances at once, on ports `2771<n>` to `2777<n>`. With `APP_IMAGE` set to an image built with `docker build --target runtime .` (and `APP_BUILT_DIGEST` to its ID), the scripts run the page's server from that image instead, the fake engines and the request sender in `node` containers, all on a Docker network of the instance's own: this is how CI runs it, and `APP_IMAGE=software-factory-client:local proctor run` tries it locally.
+`proctor/env/prepare.sh` runs `npm ci` when `node_modules` is missing and `npm run build`; `up.sh` starts, for each instance, three copies of the page's server from the working tree with `node server/start.ts`, two fake engines and a request sender, and writes the binding; `down.sh` stops them. `--instances 3` runs on three instances at once, on ports `2771<n>` to `2777<n>`. With `APP_IMAGE` set to an image built with `docker build --target runtime .` (and `APP_BUILT_DIGEST` to its ID), the scripts run the page's server from that image instead, the fake engines and the request sender in `node` containers, all on a Docker network of the instance's own: this is how CI runs it. [Run the suite as the pipeline does](#run-the-suite-as-the-pipeline-does) has the command.
 
 What it covers:
 
 - `specs/server.yaml` (SRV-001 to SRV-012 and SRV-T01), the page's server's own rules over HTTP: the security headers, the 421 for another `Host` and the 400 for two, the 403s for another site's `Sec-Fetch-Site` and `Origin` (which the engine never sees), forwarding with the engine's `Host`, the browser's `Origin` and no proxy headers, the 502 with words when the engine doesn't answer, the guide from `docs.md`, the 403 for a settings save or a guide request without an `Origin`, a theme the page doesn't offer refused and not saved, settings saved at the same moment all kept, and a body sent in chunks reaching the engine as that request's body, whatever the method.
 - `specs/page.yaml` (PAGE-001 to PAGE-005), journeys in the browser: the page signs in once, reads the event stream with its key and shows Welcome with no console error or failed request; an engine that refuses the page's address and an engine that's down each show the server's words under a heading of their own; **Guides and how-tos** opens the guide; and a theme picked in Settings is saved, so the server serves the page in it.
 
+### A pass on a fast machine
+
+A specification can pass on one machine and fail on another, or miss a bug, when it depends on timing. `scripts/lint.sh specifications` checks the first two rules for the browser and fake-engine steps; the others are for whoever writes a specification:
+
+- **Act on the page only once it is connected.** Before the first click, a `ready` step waits until the page has put `hidden` on its "Disconnected" label (`#state`), which it does only when the engine's event stream is open.
+- **Watch for what must not happen; don't look once.** First wait for a sign that the moment has passed, then use `consistently`. "Never reaches the engine" sends a second call the engine must get, waits for that one, and then watches for the first. `excludes` on a page read back after a refused save needs `consistently` too, which the check doesn't look for.
+- **Wait with `eventually`, never for a fixed time.** No specification uses `wait`.
+- **Don't measure time or processor use.** No specification does. The [time budgets](../.claude/rules/performance-budgets.md) are measured by hand.
+
+`eventually` and `consistently` read less often on a slow machine. The JSON report (`--report`) counts the reads it left out as `samples_skipped`, and the terminal doesn't show them.
+
+### Run the suite as the pipeline does
+
+```sh
+sh scripts/check-proctor.sh rehearse
+```
+
+It builds the image from the commit you have checked out, and runs the suite against it with `proctor run --authoritative --rehearse`, compared with `origin/main`. It refuses uncommitted changes, since the pipeline tests a commit, and treats the commit's changes to protected files as approved. A plain `proctor run` differs from the pipeline's run in these ways:
+
+| | `proctor run` | The pipeline | `rehearse` |
+|---|---|---|---|
+| Page's server | from the working tree | from the image, read-only, without capabilities | as the pipeline |
+| Node.js | the one on `PATH` | the Dockerfile's; the fake engine's and the request sender's is pinned in `proctor/env/tools.sh` | as the pipeline |
+| Development packages | what `node_modules` holds, even if the lockfile has changed | a fresh `npm ci` | as the pipeline |
+| Route to the engine | `127.0.0.1` | another container, through `SF_ENGINE_DIAL` | as the pipeline |
+| Settings folder | on disk, in the instance's folder | in memory (`tmpfs`) | as the pipeline |
+| Environment scripts | the working tree's | the base commit's, or the pull request's once approved | the checked-out commit's |
+| Processor and system | yours | linux/amd64 | yours, with the containers on Linux |
+| Chrome | yours | the runner's | yours |
+| GitHub's identity token and CODEOWNERS check | not checked | checked | skipped, and listed as `SKIPPED` |
+
+The last three can't be removed on a developer's machine. The pipeline is where they are checked.
+
+### The suite's own servers
+
 **The fake engine.** `proctor/environments/fake-engine.mjs` stands in for the engine. `proctor-sim` can't serve `/api/events`, a stream kept open, so it's a small Node.js server of our own: it issues a key at `/api/session` (or refuses it with 403 `origin`, with `FAKE_ENGINE_MODE=refuse`), streams `hello` and `halt` at `/api/events` to a key it issued, answers `/api/update` and the five reads the page makes on load (`/api/projects`, `/api/backup`, `/api/claude-login`, `/api/commit-identity`, `/api/limits`) in the shapes engine 0.3.0 gives with no project or session, answers `/api/probe` for the specifications, 401 to any key it didn't issue and 404 to the rest. It writes each request it gets as one JSON line, which Proctor's `custom` fake reads: the method and path, a few headers (`Host`, `Origin`, `Sec-Fetch-Site` and the proxy headers, never `Authorization`), the body, the status it answered and whether the key was one it issued. When the page starts calling another route on load, add it there with the shape the engine gives, or PAGE-001 fails on the failed request.
 
 **The request sender.** `proctor/environments/request-sender.mjs` sends the page's server what Proctor's `http` driver can't: a body in chunks on any method, a header given twice, and several requests at the same moment. A specification posts them to `/send` as `{ requests: [{ method, path, headers, text }] }`; it holds back the last byte of every body until the rest of them all is sent, and answers each request's status and body in the same order.
 
-**In CI**, `Build (ubuntu-24.04)` runs the specifications in local mode on every pull request, on `main` and weekly ([Check a change](#check-a-change)). `.github/workflows/proctor.yml` runs them in authoritative mode, on pull requests to `main` only:
+### In CI
+
+`Build (ubuntu-24.04)` runs the specifications in local mode on every pull request, on `main` and weekly ([Check a change](#check-a-change)). `.github/workflows/proctor.yml` runs them in authoritative mode, on pull requests to `main` only:
 
 - **`approval`** counts the protected changes (everything under `proctor/` and `.github/`) from the commits alone and decides whether the owner approved them: by review, or by the `review-override` label added by `bezmoradi` after the latest push, since the owner can't approve their own pull request.
 - **`build`** builds the image (`docker build --target runtime .`) from the tested commit in a job of its own, and passes it and its ID on.

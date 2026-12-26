@@ -1,4 +1,4 @@
-import { exchange, request, trade, type EngineAnswer } from './api.ts'
+import { dropWorkers, request, trade, type EngineAnswer } from './api.ts'
 import { claudeLogin, signInState } from './components/login.ts'
 import { editIdentity, identityState, type CommitIdentity } from './components/identity.ts'
 import { GATEWAY_WARNING, openEgress } from './components/egress-panel.ts'
@@ -1630,4 +1630,4 @@ addEventListener('pagehide', () => {
   saveTabs()
   saveCheckpoints()
 })
-void exchange().then(() => connect())
+void dropWorkers().then(() => connect())
