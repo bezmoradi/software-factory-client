@@ -466,7 +466,7 @@ Lists main's team file instructions and protected paths, and whether you approve
 
 #### Delivery and reviewer numbers
 
-Pushes, time to first push, review rounds, allowed, denied and overridden counts, pull requests and cost. The window moves as the audit rotates (500 records). **Cost is the agent's own report; on a subscription it isn't a bill.** "After review" counts (CI failures and comments after a push) are counts, not defects, read only while a pull request is open.
+Pushes, time to first push, review rounds, allowed, denied and overridden counts, pull requests and cost. The window is the audit's newest records: up to 50,000 of them, or 8 MiB, whichever comes first. **Cost is the agent's own report; on a subscription it isn't a bill.** "After review" counts (CI failures and comments after a push) are counts, not defects, read only while a pull request is open.
 
 ##### Per reviewer
 
