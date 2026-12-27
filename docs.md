@@ -466,7 +466,7 @@ Lists main's team file instructions and protected paths, and whether you approve
 
 #### Delivery and reviewer numbers
 
-Pushes, time to first push, review rounds, allowed, denied and overridden counts, pull requests and cost. The window moves as the audit rotates (500 records). **Cost is the agent's own report; on a subscription it isn't a bill.** "After review" counts (CI failures and comments after a push) are counts, not defects, read only while a pull request is open.
+Pushes, time to first push, review rounds, allowed, denied and overridden counts, pull requests and cost. The window is the audit's newest records: up to 50,000 of them, or 8 MiB, whichever comes first. **Cost is the agent's own report; on a subscription it isn't a bill.** "After review" counts (CI failures and comments after a push) are counts, not defects, read only while a pull request is open.
 
 ##### Per reviewer
 
@@ -1073,7 +1073,7 @@ Questions go to the repository's [issues](https://github.com/bezmoradi/software-
 
 ## Development
 
-The engine's [CLAUDE.md](https://github.com/bezmoradi/software-factory/blob/main/CLAUDE.md) has its code layout, commands and checks, its `.claude/rules/compose-hand-checks.md` the development fakes and hand checks, and its `.claude/rules/ci.md` CI and pull requests; this repository's [CLAUDE.md](CLAUDE.md) has the page's. There are no automated tests. Try a change with the engine's development overlay, in the engine's clone, and this repository's watch mode beside it (`npm run dev`):
+The engine's [AGENTS.md](https://github.com/bezmoradi/software-factory/blob/main/AGENTS.md) has its code layout, commands and checks, its `docs/agents/compose-hand-checks.md` the development fakes and hand checks, and its `docs/agents/ci.md` CI and pull requests; this repository's [AGENTS.md](AGENTS.md) has the page's. There are no automated tests. Try a change with the engine's development overlay, in the engine's clone, and this repository's watch mode beside it (`npm run dev`):
 
 ```bash
 export COMPOSE_FILE=compose.yaml:compose.dev.yaml
