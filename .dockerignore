@@ -1,6 +1,6 @@
 .git
 .github
-.claude
+.worktrees
 node_modules
 dist
 Dockerfile

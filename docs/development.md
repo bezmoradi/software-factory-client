@@ -46,7 +46,7 @@ sh scripts/check-arch.sh              # the page's import rules, in .dependency-
 proctor run                           # Proctor's specifications of the page's server and the page
 ```
 
-Then try the change against an engine, with `npm start` and `SF_ENGINE_DIR`, or `npm run dev` beside the engine's `make dev`. The page's rules (module layout, stylesheets, forms, accessibility) are in [`.claude/rules/web-page.md`](../.claude/rules/web-page.md), and its time budgets in [`.claude/rules/performance-budgets.md`](../.claude/rules/performance-budgets.md).
+Then try the change against an engine, with `npm start` and `SF_ENGINE_DIR`, or `npm run dev` beside the engine's `make dev`. The page's rules (module layout, stylesheets, forms, accessibility) are in [`docs/agents/web-page.md`](agents/web-page.md), and its time budgets in [`docs/agents/performance-budgets.md`](agents/performance-budgets.md).
 
 CI (`.github/workflows/ci.yml`) runs on pull requests, on `main` and every Monday. Each job calls a script you can run yourself:
 
@@ -124,7 +124,7 @@ This changes how settings are saved. Look hardest at two saves at the same momen
 
 ## Proctor
 
-[Proctor](https://github.com/bezmoradi/proctor) runs the YAML specifications under `proctor/` against the running page's server and the page in headless Chrome, and refuses a pass when a specification was weakened. They are the one exception to "no automated tests" in [`CLAUDE.md`](../CLAUDE.md). Install Proctor's 0.28 series (`proctor version`) and Google Chrome or Chromium, then from the repository root:
+[Proctor](https://github.com/bezmoradi/proctor) runs the YAML specifications under `proctor/` against the running page's server and the page in headless Chrome, and refuses a pass when a specification was weakened. They are the one exception to "no automated tests" in [`AGENTS.md`](../AGENTS.md). Install Proctor's 0.28 series (`proctor version`) and Google Chrome or Chromium, then from the repository root:
 
 ```sh
 proctor validate            # every integrity check, without starting anything
@@ -149,7 +149,7 @@ A specification can pass on one machine and fail on another, or miss a bug, when
 - **Act on the page only once it is connected.** Before the first click, a `ready` step waits until the page has put `hidden` on its "Disconnected" label (`#state`), which it does only when the engine's event stream is open.
 - **Watch for what must not happen; don't look once.** First wait for a sign that the moment has passed, then use `consistently`. "Never reaches the engine" sends a second call the engine must get, waits for that one, and then watches for the first. `excludes` on a page read back after a refused save needs `consistently` too, which the check doesn't look for.
 - **Wait with `eventually`, never for a fixed time.** No specification uses `wait`.
-- **Don't measure time or processor use.** No specification does. The [time budgets](../.claude/rules/performance-budgets.md) are measured by hand.
+- **Don't measure time or processor use.** No specification does. The [time budgets](agents/performance-budgets.md) are measured by hand.
 
 `eventually` and `consistently` read less often on a slow machine. The JSON report (`--report`) counts the reads it left out as `samples_skipped`, and the terminal doesn't show them.
 

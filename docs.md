@@ -1073,7 +1073,7 @@ Questions go to the repository's [issues](https://github.com/bezmoradi/software-
 
 ## Development
 
-The engine's [CLAUDE.md](https://github.com/bezmoradi/software-factory/blob/main/CLAUDE.md) has its code layout, commands and checks, its `.claude/rules/compose-hand-checks.md` the development fakes and hand checks, and its `.claude/rules/ci.md` CI and pull requests; this repository's [CLAUDE.md](CLAUDE.md) has the page's. There are no automated tests. Try a change with the engine's development overlay, in the engine's clone, and this repository's watch mode beside it (`npm run dev`):
+The engine's [AGENTS.md](https://github.com/bezmoradi/software-factory/blob/main/AGENTS.md) has its code layout, commands and checks, its `docs/agents/compose-hand-checks.md` the development fakes and hand checks, and its `docs/agents/ci.md` CI and pull requests; this repository's [AGENTS.md](AGENTS.md) has the page's. There are no automated tests. Try a change with the engine's development overlay, in the engine's clone, and this repository's watch mode beside it (`npm run dev`):
 
 ```bash
 export COMPOSE_FILE=compose.yaml:compose.dev.yaml

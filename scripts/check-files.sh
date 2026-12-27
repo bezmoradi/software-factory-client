@@ -20,6 +20,8 @@ LC_ALL=C grep -E '^-|[^A-Za-z0-9._/-]' "$tmp/list" | sed 's|$|: a path may hold 
 
 grep -E '(^|/)(\.npmrc|npm-shrinkwrap\.json)$' "$tmp/list" | sed 's|$|: npm reads it before the settings and the lockfile the checks rely on, so it could switch them off|' >>"$tmp/problems"
 
+grep -E '(^|/)CLAUDE\.md$|^\.claude/' "$tmp/list" | sed 's|$|: instructions for one coding agent only; write them in an AGENTS.md or in docs/agents/, which every agent reads|' >>"$tmp/problems"
+
 tr '[:upper:]' '[:lower:]' <"$tmp/list" | sort | uniq -d | sed 's|$|: two paths differ only by case|' >>"$tmp/problems"
 
 grep -E '\.(ts|js|mjs|cjs)$' "$tmp/list" >"$tmp/code"
@@ -32,4 +34,4 @@ if [ -s "$tmp/problems" ]; then
 	cat "$tmp/problems"
 	exit 1
 fi
-echo "Files: none over 512 KiB, no CRLF, no conflict markers, no paths differing only by case or holding unusual characters, no .npmrc or npm-shrinkwrap.json, and no code naming a credential store or reading a model key."
+echo "Files: none over 512 KiB, no CRLF, no conflict markers, no paths differing only by case or holding unusual characters, no .npmrc or npm-shrinkwrap.json, no instructions for one coding agent only, and no code naming a credential store or reading a model key."
